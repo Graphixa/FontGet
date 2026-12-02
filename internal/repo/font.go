@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -193,6 +194,9 @@ func DownloadFont(font *FontFile, targetDir string, opts *DownloadFontOptions) (
 		return "", fmt.Errorf("%w: failed to create target directory: %v", network.ErrLocalFailure, err)
 	}
 
+	if !isPlainFileName(font.Path) {
+		return "", fmt.Errorf("%w: unsafe download filename %q", network.ErrLocalFailure, font.Path)
+	}
 	targetPath := filepath.Join(targetDir, font.Path)
 
 	req, err := http.NewRequestWithContext(ctx, "GET", font.DownloadURL, nil)
@@ -555,7 +559,7 @@ func DownloadAndExtractFont(font *FontFile, targetDir string, opts *DownloadFont
 
 		font.DownloadURL = candidateURL
 		if isArchiveFile(candidateURL) {
-			font.Path = filepath.Base(candidateURL)
+			font.Path = archiveFileName(candidateURL)
 		} else {
 			font.Path = createFontFileName(font.Name, font.Variant, candidateURL)
 		}
@@ -940,7 +944,7 @@ func convertFontInfoToFontFiles(font FontInfo, fontID string) ([]FontFile, error
 		// For individual font files, create a proper filename
 		var fileName string
 		if isArchiveFile(downloadURL) {
-			fileName = filepath.Base(downloadURL)
+			fileName = archiveFileName(downloadURL)
 		} else {
 			fileName = createFontFileName(font.Name, variantName, downloadURL)
 		}
@@ -973,23 +977,55 @@ func isArchiveFile(downloadURL string) bool {
 	return false
 }
 
+// downloadURLPath returns the path component of a URL, or the raw string if it does not parse.
+func downloadURLPath(downloadURL string) string {
+	if u, err := url.Parse(downloadURL); err == nil && u.Path != "" {
+		return u.Path
+	}
+	return downloadURL
+}
+
+// stripUnsafeFileNameChars drops path separators, Windows-reserved characters,
+// control characters and any runes in extra. Manifest names and URLs are
+// untrusted, so their output must never be able to escape the staging directory.
+func stripUnsafeFileNameChars(s, extra string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || strings.ContainsRune(`/\:*?"<>|`, r) || strings.ContainsRune(extra, r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// isPlainFileName reports whether name is a single path element that stays inside its directory.
+func isPlainFileName(name string) bool {
+	return name != "" && name != "." && name != ".." && stripUnsafeFileNameChars(name, "") == name
+}
+
+// archiveFileName derives the staging filename for an archive download URL.
+func archiveFileName(downloadURL string) string {
+	name := stripUnsafeFileNameChars(path.Base(downloadURLPath(downloadURL)), "")
+	if !isPlainFileName(name) {
+		return "download"
+	}
+	return name
+}
+
 // createFontFileName creates a proper filename for a font file
-func createFontFileName(fontName, variant, url string) string {
-	// Get the file extension from the URL or default to .ttf
-	ext := filepath.Ext(url)
-	if ext == "" {
+func createFontFileName(fontName, variant, downloadURL string) string {
+	// Keep only known download extensions; anything else defaults to .ttf
+	ext := strings.ToLower(path.Ext(downloadURLPath(downloadURL)))
+	switch ext {
+	case ".ttf", ".otf", ".ttc", ".otc", ".zip", ".xz", ".gz", ".tgz":
+	default:
 		ext = ".ttf"
 	}
 
-	// Clean the font name for use in filename
-	cleanName := strings.ReplaceAll(fontName, " ", "")
-	cleanName = strings.ReplaceAll(cleanName, "-", "")
-	cleanName = strings.ReplaceAll(cleanName, "_", "")
-
-	// Clean the variant name for use in filename
-	cleanVariant := strings.ReplaceAll(variant, " ", "")
-	cleanVariant = strings.ReplaceAll(cleanVariant, "-", "")
-	cleanVariant = strings.ReplaceAll(cleanVariant, "_", "")
+	cleanName := stripUnsafeFileNameChars(fontName, " -_")
+	if cleanName == "" {
+		cleanName = "Font"
+	}
+	cleanVariant := stripUnsafeFileNameChars(variant, " -_")
 
 	// Remove the font name from the variant if it's duplicated
 	// e.g., "RobotoBlack" -> "Black"

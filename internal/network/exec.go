@@ -31,6 +31,8 @@ type ExecOptions struct {
 	TerminateWait     time.Duration
 	// ProgressPath, when set, is stat'd to detect downloaded-byte progress (file size growth).
 	ProgressPath string
+	// Env entries ("KEY=value") are appended to the inherited environment.
+	Env []string
 }
 
 func (o ExecOptions) inactivity() time.Duration {
@@ -63,6 +65,9 @@ func RunCancellable(ctx context.Context, opts ExecOptions, name string, args ...
 	}
 
 	cmd := exec.Command(name, args...)
+	if len(opts.Env) > 0 {
+		cmd.Env = append(os.Environ(), opts.Env...)
+	}
 	prepareProcessGroup(cmd)
 
 	var out limitedBuffer

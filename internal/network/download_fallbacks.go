@@ -3,6 +3,7 @@ package network
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand"
@@ -428,23 +429,30 @@ func runPowerShell(ctx context.Context, runner CommandRunner, psPath, url, targe
 		ua = "Mozilla/5.0"
 	}
 
-	esc := func(s string) string { return strings.ReplaceAll(s, "'", "''") }
-	var headerPairs []string
-	for k, v := range opts.Headers {
-		headerPairs = append(headerPairs, fmt.Sprintf("'%s'='%s'", esc(k), esc(v)))
+	headers := opts.Headers
+	if headers == nil {
+		headers = map[string]string{}
 	}
-	headerLiteral := "@{}"
-	if len(headerPairs) > 0 {
-		headerLiteral = "@{" + strings.Join(headerPairs, ";") + "}"
+	headersJSON, err := json.Marshal(headers)
+	if err != nil {
+		return "", fmt.Errorf("encode headers: %w", err)
 	}
+
+	// Untrusted values travel via environment variables; PowerShell treats Unicode
+	// quotes as string delimiters, so interpolating them into the script is unsafe.
+	opts.Exec.Env = append(append([]string{}, opts.Exec.Env...),
+		"FONTGET_DL_URL="+url,
+		"FONTGET_DL_PATH="+targetPath,
+		"FONTGET_DL_UA="+ua,
+		"FONTGET_DL_HEADERS="+string(headersJSON),
+	)
 
 	script := strings.Join([]string{
 		"$ProgressPreference='SilentlyContinue'",
-		fmt.Sprintf("$u='%s'", esc(url)),
-		fmt.Sprintf("$p='%s'", esc(targetPath)),
-		fmt.Sprintf("$h=%s", headerLiteral),
+		"$h=@{}",
+		"(ConvertFrom-Json $env:FONTGET_DL_HEADERS).psobject.Properties | ForEach-Object { $h[$_.Name]=[string]$_.Value }",
 		"try {",
-		fmt.Sprintf("  Invoke-WebRequest -Uri $u -OutFile $p -Headers $h -UserAgent '%s' -ErrorAction Stop | Out-Null", esc(ua)),
+		"  Invoke-WebRequest -Uri $env:FONTGET_DL_URL -OutFile $env:FONTGET_DL_PATH -Headers $h -UserAgent $env:FONTGET_DL_UA -ErrorAction Stop | Out-Null",
 		"  Write-Output 'FONTGET_HTTP_STATUS=200'",
 		"} catch {",
 		"  $code = 0",

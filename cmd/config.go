@@ -373,15 +373,12 @@ var configEditCmd = &cobra.Command{
 
 		var execCmd *exec.Cmd
 		switch runtime.GOOS {
-		case "windows":
-			execCmd = exec.Command("cmd", "/c", "start", editor, configPath)
-			output.GetDebug().State("Windows command: cmd /c start %s %s", editor, configPath)
 		case "darwin":
 			execCmd = exec.Command("open", "-e", configPath)
 			output.GetDebug().State("macOS command: open -e %s", configPath)
-		default: // Linux and others
+		default: // Windows, Linux and others: run the editor directly, never via cmd.exe
 			execCmd = exec.Command(editor, configPath)
-			output.GetDebug().State("Linux/Unix command: %s %s", editor, configPath)
+			output.GetDebug().State("Editor command: %s %s", editor, configPath)
 		}
 
 		output.GetVerbose().Info("Executing editor command")

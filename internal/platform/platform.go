@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -209,26 +210,45 @@ func OpenDirectory(path string) error {
 	return cmd.Start()
 }
 
+// startCommand launches a prepared command; tests replace it to avoid opening a browser.
+var startCommand = func(cmd *exec.Cmd) error { return cmd.Start() }
+
 // OpenURL opens an http(s) URL in the system default browser.
 func OpenURL(rawURL string) error {
+	u, err := parseBrowserURL(rawURL)
+	if err != nil {
+		return err
+	}
+	return startCommand(browserCommand(u))
+}
+
+func parseBrowserURL(rawURL string) (string, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
-		return fmt.Errorf("empty URL")
+		return "", fmt.Errorf("empty URL")
 	}
-	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
-		return fmt.Errorf("URL must start with http:// or https://")
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("URL must start with http:// or https://")
 	}
+	s := u.String()
+	if strings.ContainsFunc(s, func(r rune) bool { return r == '"' || unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return "", fmt.Errorf("URL contains invalid characters")
+	}
+	return s, nil
+}
 
-	var cmd *exec.Cmd
+// browserCommand never routes the URL through a shell: cmd.exe would treat
+// characters such as & and | in manifest-supplied URLs as command separators.
+func browserCommand(u string) *exec.Cmd {
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("cmd", "/c", "start", "", rawURL)
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
 	case "darwin":
-		cmd = exec.Command("open", rawURL)
+		return exec.Command("open", u)
 	default:
-		cmd = exec.Command("xdg-open", rawURL)
+		return exec.Command("xdg-open", u)
 	}
-	return cmd.Start()
 }
 
 // FontMetadata represents extracted font metadata
