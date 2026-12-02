@@ -10,6 +10,9 @@ on:
       - main
       - develop
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test (${{ matrix.os }})
@@ -23,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -33,13 +38,20 @@ jobs:
       - name: Download dependencies
         run: go mod download
 
+      # Analysis tools are pinned in tools/go.mod (checksum-verified) and installed from there.
+      - name: Install pinned tools
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          GOBIN="$RUNNER_TEMP/tools-bin" go -C tools install tool
+          echo "$RUNNER_TEMP/tools-bin" >> "$GITHUB_PATH"
+
       - name: Staticcheck
         if: matrix.os == 'ubuntu-latest'
-        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+        run: staticcheck ./...
 
       - name: Gosec
         if: matrix.os == 'ubuntu-latest'
-        run: go run github.com/securego/gosec/v2/cmd/gosec@latest -conf=.gosec.json ./...
+        run: gosec -conf=.gosec.json ./...
 
       - name: Run tests
         run: go test ./...
@@ -79,6 +91,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -126,4 +140,3 @@ jobs:
             fi
           fi
         shell: bash
-

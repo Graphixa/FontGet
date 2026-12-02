@@ -6,7 +6,8 @@ dist: dist
 
 before:
   hooks:
-    - go mod tidy
+    # Fail instead of silently changing dependencies at release time.
+    - go mod tidy -diff
     # Generate Windows resources (icon, version info) for Windows builds.
     # Wrapped in sh -c so || true is applied; otherwise hook fails on Linux when build/winres.json is missing.
     - sh -c "go-winres make --in build/winres.json --out rsrc --file-version git-tag --product-version git-tag || true"

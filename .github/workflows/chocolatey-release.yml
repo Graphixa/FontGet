@@ -16,6 +16,9 @@ on:
     workflows: ["Release"]
     types: [completed]
 
+permissions:
+  contents: read
+
 jobs:
   chocolatey:
     name: Build and Push Chocolatey
@@ -29,6 +32,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -41,36 +45,35 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      # Ensure Chocolatey is available (windows-latest usually has it; install if missing).
-      - name: Install Chocolatey
-        shell: pwsh
-        run: |
-          if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
-            Set-ExecutionPolicy Bypass -Scope Process -Force
-            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-            iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-          }
-
-      - name: Add Chocolatey to PATH
-        shell: pwsh
-        run: $env:Path += ";$env:ProgramData\chocolatey\bin"
-
+      # windows-latest ships Chocolatey; fail rather than piping a remote installer into iex.
       - name: Verify Chocolatey installation
         shell: pwsh
-        run: choco --version
+        run: |
+          $env:Path += ";$env:ProgramData\chocolatey\bin"
+          if (-not (Get-Command choco -ErrorAction SilentlyContinue)) {
+            Write-Error "Chocolatey is not installed on this runner image"
+            exit 1
+          }
+          "$env:ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          choco --version
 
+      # Untrusted values are passed via env, never interpolated into the script body.
       - name: Resolve version and tag
         id: version
         shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $raw = "${{ inputs.version }}"
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $raw = $env:INPUT_VERSION
             if ([string]::IsNullOrWhiteSpace($raw)) { Write-Error "version input is required"; exit 1 }
             $version = $raw -replace '^v', ''
             $tag = "v$version"
           } else {
-            $sha = "${{ github.event.workflow_run.head_sha }}"
-            if ([string]::IsNullOrWhiteSpace($sha)) { Write-Error "workflow_run.head_sha is empty"; exit 1 }
+            $sha = $env:HEAD_SHA
+            if (-not ($sha -match '^[0-9a-f]{40}$')) { Write-Error "workflow_run.head_sha is invalid: $sha"; exit 1 }
             git fetch --tags --force
             $tag = (git tag --points-at $sha | Select-Object -First 1)
             if ([string]::IsNullOrWhiteSpace($tag)) {
@@ -80,7 +83,7 @@ jobs:
             $version = $tag -replace '^v', ''
           }
 
-          if (-not ($version -match '^\d+\.\d+\.\d+([-.].+)?$')) {
+          if (-not ($version -cmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') -or $tag -cne "v$version") {
             Write-Error "Invalid version format: $version"
             exit 1
           }
@@ -94,13 +97,16 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          TAG: ${{ steps.version.outputs.TAG }}
         run: |
-          $version = "${{ steps.version.outputs.VERSION }}"
-          $tag = "${{ steps.version.outputs.TAG }}"
+          $version = $env:VERSION
+          $tag = $env:TAG
           $zipName = "fontget_${version}_windows_amd64.zip"
           $checksumsName = "checksums.txt"
 
-          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" -Headers @{ Authorization = "token $env:GH_TOKEN"; Accept = "application/vnd.github.v3+json" }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:REPO/releases/tags/$tag" -Headers @{ Authorization = "token $env:GH_TOKEN"; Accept = "application/vnd.github.v3+json" }
           if ($release.draft -eq $true) {
             Write-Error "Release $tag is draft. Publish it before Chocolatey push."
             exit 1
@@ -119,7 +125,7 @@ jobs:
           }
 
           # Ensure public download URL is reachable (unauthenticated verification behavior).
-          $zipPublicUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/$zipName"
+          $zipPublicUrl = "https://github.com/$env:REPO/releases/download/$tag/$zipName"
           $publicResponse = Invoke-WebRequest -Uri $zipPublicUrl -Method Head -MaximumRedirection 10 -ErrorAction Stop
           if ($publicResponse.StatusCode -lt 200 -or $publicResponse.StatusCode -ge 400) {
             Write-Error "Public release asset URL is not reachable: $zipPublicUrl"
@@ -161,6 +167,8 @@ jobs:
 
       - name: Inject checksum into Chocolatey install script
         shell: pwsh
+        env:
+          ZIP_SHA256: ${{ steps.assets.outputs.ZIP_SHA256 }}
         run: |
           $scriptPath = "build/chocolatey/tools/chocolateyInstall.ps1"
           $content = Get-Content $scriptPath -Raw
@@ -169,7 +177,7 @@ jobs:
             exit 1
           }
 
-          $updated = $content -replace 'CHECKSUM_PLACEHOLDER', "${{ steps.assets.outputs.ZIP_SHA256 }}"
+          $updated = $content -replace 'CHECKSUM_PLACEHOLDER', $env:ZIP_SHA256
           Set-Content $scriptPath $updated -NoNewline
 
           $verify = Get-Content $scriptPath -Raw
@@ -180,8 +188,10 @@ jobs:
 
       - name: Pack Chocolatey package
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          choco pack build/chocolatey/fontget.nuspec --version ${{ steps.version.outputs.VERSION }} --output-directory nupkg
+          choco pack build/chocolatey/fontget.nuspec --version $env:VERSION --output-directory nupkg
           $nupkg = Get-ChildItem nupkg/*.nupkg | Select-Object -First 1
           if (-not $nupkg) { Write-Error "No .nupkg generated"; exit 1 }
           Write-Host "Packed $($nupkg.Name)"
@@ -210,13 +220,14 @@ jobs:
 
       - name: Smoke test package install (no publish)
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
           $nupkg = Get-ChildItem nupkg/*.nupkg | Select-Object -First 1
           if (-not $nupkg) { Write-Error "No .nupkg found"; exit 1 }
 
           $localSource = $nupkg.Directory.FullName
-          $version = "${{ steps.version.outputs.VERSION }}"
-          choco install fontget --source "$localSource" --version "$version" --yes --force --no-progress
+          choco install fontget --source "$localSource" --version "$env:VERSION" --yes --force --no-progress
           if ($LASTEXITCODE -ne 0) { Write-Error "Local install smoke test failed"; exit 1 }
 
           # Basic sanity check that the executable is discoverable after install.

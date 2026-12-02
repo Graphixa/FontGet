@@ -12,6 +12,9 @@ on:
   schedule:
     - cron: "0 0 * * 0"
 
+permissions:
+  contents: read
+
 jobs:
   govulncheck:
     name: govulncheck
@@ -19,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -26,8 +31,10 @@ jobs:
           go-version: "1.26.11"
           cache-dependency-path: go.sum
 
-      - name: Download dependencies
-        run: go mod download
+      - name: Install pinned tools
+        run: |
+          GOBIN="$RUNNER_TEMP/tools-bin" go -C tools install tool
+          echo "$RUNNER_TEMP/tools-bin" >> "$GITHUB_PATH"
 
       - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: govulncheck ./...

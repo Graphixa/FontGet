@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 jobs:
   release:
     name: Release
@@ -17,6 +20,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -24,26 +28,29 @@ jobs:
           go-version: "1.26.11"
           cache-dependency-path: go.sum
 
-      # go-winres runs in GoReleaser's before hooks; it works on Linux and generates .syso for the Windows binary (icon + version info).
-      - name: Install go-winres (for Windows icon embedding)
-        run: go install github.com/tc-hib/go-winres@latest
+      # Pinned in tools/go.mod. Installed before GoReleaser so the before-hook can run go-winres
+      # (it embeds the Windows icon and version info) without fetching anything unpinned.
+      - name: Install pinned tools
+        run: |
+          GOBIN="$RUNNER_TEMP/tools-bin" go -C tools install tool
+          echo "$RUNNER_TEMP/tools-bin" >> "$GITHUB_PATH"
 
       - name: Run tests
         run: go test ./...
 
       - name: Validate GoReleaser config
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
-          version: '~> v2'
+          version: "~> v2"
           args: check
 
       # Main release flow: publish GitHub release + non-Chocolatey package managers.
       # Chocolatey is handled separately in chocolatey-release.yml with dedicated preflight checks.
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           distribution: goreleaser
-          version: '~> v2'
+          version: "~> v2"
           args: release --clean --skip=chocolatey
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

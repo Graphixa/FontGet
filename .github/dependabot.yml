@@ -1,0 +1,29 @@
+version: 2
+
+updates:
+  # Action SHA pins and major tags, with the version comment kept in sync.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Application dependencies (go.mod).
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      go-dependencies:
+        patterns: ["*"]
+
+  # Analysis tools (staticcheck, gosec, govulncheck, go-winres), isolated from the app's go.mod.
+  - package-ecosystem: gomod
+    directory: "/tools"
+    schedule:
+      interval: weekly
+    groups:
+      go-tools:
+        patterns: ["*"]
