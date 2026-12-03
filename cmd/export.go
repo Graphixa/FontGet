@@ -87,11 +87,11 @@ System fonts are always excluded. Output path can be positional or -o.`,
 		output.GetDebug().State("Starting font export operation")
 
 		// Ensure manifest system is initialized
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 
-		fontManager, err := cmdutils.CreateFontManager(func() cmdutils.Logger { return GetLogger() })
+		fontManager, err := cmdutils.CreateFontManager()
 		if err != nil {
 			return err
 		}
@@ -272,7 +272,7 @@ func runExportWithProgressBar(fontManager platform.FontManager, scopes []platfor
 			send(components.ProgressUpdateMsg{Percent: OverallExportPercent(ProgressUpdate{
 				Phase: exportStepPrep, Kind: ProgressFlag, Done: 0.5, Total: 1,
 			})})
-			matches, matchErr := cmdutils.MatchInstalledFontsToRepository(names, GetLogger(), shared.IsCriticalSystemFont)
+			matches, matchErr := cmdutils.MatchInstalledFontsToRepository(names, shared.IsCriticalSystemFont)
 			if matchErr != nil {
 				// Continue without matches if exportAll is true
 				if !exportAll {
@@ -761,7 +761,7 @@ func performFullExportWithResult(fontManager platform.FontManager, scopes []plat
 	}
 	sort.Strings(names)
 
-	matches, err := cmdutils.MatchInstalledFontsToRepository(names, GetLogger(), shared.IsCriticalSystemFont)
+	matches, err := cmdutils.MatchInstalledFontsToRepository(names, shared.IsCriticalSystemFont)
 	if err != nil {
 		// Continue without matches if exportAll is true
 		if !exportAll {

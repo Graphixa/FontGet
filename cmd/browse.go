@@ -22,7 +22,7 @@ Tab / Shift+Tab cycles categories. --scope and --force match fontget add.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		GetLogger().Info("Starting browse TUI")
 
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 
@@ -41,7 +41,7 @@ Tab / Shift+Tab cycles categories. --scope and --force match fontget add.`,
 			return fmt.Errorf("unable to load font repository: %w", err)
 		}
 
-		fontManager, err := cmdutils.CreateFontManager(func() cmdutils.Logger { return GetLogger() })
+		fontManager, err := cmdutils.CreateFontManager()
 		if err != nil {
 			return err
 		}

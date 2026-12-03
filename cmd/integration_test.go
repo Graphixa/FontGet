@@ -20,7 +20,7 @@ func TestResolveFontQuery_Integration(t *testing.T) {
 	}
 
 	// Ensure manifest is initialized
-	if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+	if err := cmdutils.EnsureManifestInitialized(); err != nil {
 		t.Fatalf("Failed to initialize manifest: %v", err)
 	}
 
@@ -118,7 +118,7 @@ func TestGetRepository_Integration(t *testing.T) {
 	}
 
 	// Ensure manifest is initialized
-	if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+	if err := cmdutils.EnsureManifestInitialized(); err != nil {
 		t.Fatalf("Failed to initialize manifest: %v", err)
 	}
 
@@ -151,7 +151,7 @@ func TestMatchInstalledFontsToRepository_Integration(t *testing.T) {
 	}
 
 	// Ensure manifest is initialized
-	if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+	if err := cmdutils.EnsureManifestInitialized(); err != nil {
 		t.Fatalf("Failed to initialize manifest: %v", err)
 	}
 
@@ -189,7 +189,7 @@ func TestMatchInstalledFontsToRepository_Integration(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			matches, err := cmdutils.MatchInstalledFontsToRepository(tt.familyNames, GetLogger(), shared.IsCriticalSystemFont)
+			matches, err := cmdutils.MatchInstalledFontsToRepository(tt.familyNames, shared.IsCriticalSystemFont)
 
 			if tt.expectError {
 				if err == nil {
@@ -226,7 +226,7 @@ func TestGetSourceNameFromID_Integration(t *testing.T) {
 	}
 
 	// Ensure manifest is initialized
-	if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+	if err := cmdutils.EnsureManifestInitialized(); err != nil {
 		t.Fatalf("Failed to initialize manifest: %v", err)
 	}
 

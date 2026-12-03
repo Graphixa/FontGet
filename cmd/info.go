@@ -71,7 +71,7 @@ Use --license to show license information only.`,
 		// output.GetDebug().Message("Debug mode enabled - showing detailed diagnostic information")
 
 		// Ensure manifest system is initialized (fixes missing sources.json bug)
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 

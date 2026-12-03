@@ -478,7 +478,7 @@ Use --scope to set installation location:
 		return nil
 	},
 	RunE: addRunE(func() (platform.FontManager, error) {
-		return cmdutils.CreateFontManager(func() cmdutils.Logger { return GetLogger() })
+		return cmdutils.CreateFontManager()
 	}),
 }
 
@@ -492,7 +492,7 @@ func addRunE(createFontManager func() (platform.FontManager, error)) func(*cobra
 		// This prevents extra blank lines when showing "not found" errors
 
 		// Ensure manifest system is initialized (fixes missing sources.json bug)
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 

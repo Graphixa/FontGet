@@ -180,7 +180,7 @@ Use -c / --category and -s / --source to filter. Pass -c or -s alone to list cat
 		// Debug-level information is logged via output.GetDebug() throughout the function
 
 		// Ensure manifest system is initialized (fixes missing sources.json bug)
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 
@@ -581,7 +581,7 @@ func init() {
 // showAllCategories displays all available categories from all sources
 func showAllCategories() error {
 	// Ensure manifest system is initialized
-	if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+	if err := cmdutils.EnsureManifestInitialized(); err != nil {
 		return err
 	}
 
@@ -631,7 +631,7 @@ func showAllCategories() error {
 // showAllSources displays all available sources in a table format
 func showAllSources() error {
 	// Ensure manifest system is initialized
-	if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+	if err := cmdutils.EnsureManifestInitialized(); err != nil {
 		return err
 	}
 

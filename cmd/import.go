@@ -459,7 +459,7 @@ Fonts are installed by Font ID. Missing fonts are skipped with a warning.`,
 		fmt.Println()
 
 		// Ensure manifest system is initialized
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 
@@ -475,7 +475,7 @@ Fonts are installed by Font ID. Missing fonts are skipped with a warning.`,
 		force, _ := cmd.Flags().GetBool("force")
 
 		// Create font manager
-		fontManager, err := cmdutils.CreateFontManager(func() cmdutils.Logger { return GetLogger() })
+		fontManager, err := cmdutils.CreateFontManager()
 		if err != nil {
 			return err
 		}

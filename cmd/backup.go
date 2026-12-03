@@ -67,11 +67,11 @@ Fonts are deduplicated; system fonts are excluded.`,
 		scopeFlag, _ := cmd.Flags().GetString("scope")
 
 		// Ensure manifest system is initialized
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 
-		fontManager, err := cmdutils.CreateFontManager(func() cmdutils.Logger { return GetLogger() })
+		fontManager, err := cmdutils.CreateFontManager()
 		if err != nil {
 			return err
 		}

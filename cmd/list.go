@@ -58,11 +58,11 @@ Filter with a name or Font ID query, or with --type, --scope, and --fontget-inst
 	RunE: func(cmd *cobra.Command, args []string) error {
 		GetLogger().Info("Starting font list operation")
 
-		if err := cmdutils.EnsureManifestInitialized(func() cmdutils.Logger { return GetLogger() }); err != nil {
+		if err := cmdutils.EnsureManifestInitialized(); err != nil {
 			return err
 		}
 
-		fm, err := cmdutils.CreateFontManager(func() cmdutils.Logger { return GetLogger() })
+		fm, err := cmdutils.CreateFontManager()
 		if err != nil {
 			return err
 		}
