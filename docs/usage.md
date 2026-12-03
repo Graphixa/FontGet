@@ -153,6 +153,7 @@ Remove fonts from your system.
 - `--scope, -s` - Removal scope (`user`, `machine`, or `all`; system-wide requires admin). When omitted, scope is auto-detected from elevation.
 
 ### Notes
+- **Default scope:** From an elevated terminal (or with `sudo`), `remove` removes the font from every scope it is installed in. Otherwise it removes your user copy only. If a machine-wide copy remains, FontGet tells you it is still installed machine-wide and that removing it needs administrator rights.
 - Fonts can be specified by name (e.g., "Roboto") or Font ID (e.g., "google.roboto").
 - Names with spaces must be quoted: "Open Sans".
 - You can remove multiple fonts in one command.

@@ -97,6 +97,36 @@ func newRemovalManifestFontIDProbe() installations.ManifestFontIDProbe {
 	return repo.IsFontIDInCachedManifest
 }
 
+// trackingFontIDForScope returns fontID unless the registry's single record for it describes
+// the other scope's copy. Removing files from this scope must then leave that record alone:
+// rewriting or deleting it would make FontGet forget a copy that is still installed.
+// This only matters for installs that predate one-scope-per-font, where both copies exist.
+func trackingFontIDForScope(fontID string, reg *installations.Registry, scope platform.InstallationScope) string {
+	if fontID == "" || reg == nil {
+		return fontID
+	}
+	inst := reg.FindByFontID(fontID)
+	if inst == nil {
+		return fontID
+	}
+	if recorded := strings.TrimSpace(inst.Scope); recorded != "" && !strings.EqualFold(recorded, string(scope)) {
+		return ""
+	}
+	return fontID
+}
+
+// oppositeScopeRemovalHint is the header for fonts that remain (or are only found) in the
+// opposite scope. When the remaining copy is machine-wide and this session cannot remove it,
+// it says so and names the privilege needed instead of only the flag.
+func oppositeScopeRemovalHint(oppositeScopeName string, fm platform.FontManager) string {
+	if oppositeScopeName == string(platform.MachineScope) && fm != nil && fm.RequiresElevation(platform.MachineScope) {
+		if elevated, err := fm.IsElevated(); err == nil && !elevated {
+			return "The following font(s) are still installed machine-wide. Run as administrator with '--scope machine' to remove them:"
+		}
+	}
+	return fmt.Sprintf("The following font(s) are installed in the '%s' scope, use '--scope %s' to remove them:", oppositeScopeName, oppositeScopeName)
+}
+
 func oppositeInstallationScope(scope platform.InstallationScope) (platform.InstallationScope, string) {
 	switch scope {
 	case platform.UserScope:
@@ -727,6 +757,7 @@ func removeFont(
 	} else if installations.ShouldConsultRegistryForRemoval(fontName, installReg, manifestProbe) {
 		fontID = fontName
 	}
+	fontID = trackingFontIDForScope(fontID, installReg, scope)
 	if onProgress != nil {
 		onProgress(ProgressUpdate{Phase: removeStepScan, Kind: ProgressFlag, Done: 1, Total: 1})
 	}
@@ -1765,7 +1796,7 @@ Scopes:
 					// Display fonts found in opposite scope as a separate section
 					if len(fontsInOppositeScope) > 0 {
 						// Use FeedbackWarning (yellow, no bold) for the header message
-						fmt.Printf("%s\n", ui.WarningText.Render(fmt.Sprintf("The following font(s) are installed in the '%s' scope, use '--scope %s' to remove them:", oppositeScopeName, oppositeScopeName)))
+						fmt.Printf("%s\n", ui.WarningText.Render(oppositeScopeRemovalHint(oppositeScopeName, fontManager)))
 						for _, fontName := range notFoundFonts {
 							if properName, foundInOpposite := fontsInOppositeScope[fontName]; foundInOpposite {
 								fmt.Printf(" - %s\n", properName)
@@ -2766,7 +2797,7 @@ Scopes:
 				}
 
 				// Use FeedbackWarning (yellow, no bold) for the header message
-				fmt.Printf("%s\n", ui.WarningText.Render(fmt.Sprintf("The following font(s) are installed in the '%s' scope, use '--scope %s' to remove them:", oppositeScopeName, oppositeScopeName)))
+				fmt.Printf("%s\n", ui.WarningText.Render(oppositeScopeRemovalHint(oppositeScopeName, fontManager)))
 				for _, fontName := range uniqueFonts {
 					fmt.Printf(" - %s\n", fontName)
 				}
