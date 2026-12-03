@@ -60,18 +60,6 @@ curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/insta
 $env:FONTGET_VERSION="2.2.0"; irm https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/install.ps1 | iex
 ```
 
-### Reproducible installs (pin the script too)
-
-`FONTGET_VERSION` pins the **binary**, but the examples above still download the installer script from the `main` branch, so the script itself can change between runs. For builds that must be repeatable, fetch the script from the same release tag as the binary (the tag must be a release that contains `scripts/install.sh`, such as `v2.8.2` or newer):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/v2.8.2/scripts/install.sh | FONTGET_VERSION=2.8.2 sh
-```
-
-```powershell
-$env:FONTGET_VERSION="2.8.2"; irm https://raw.githubusercontent.com/Graphixa/FontGet/v2.8.2/scripts/install.ps1 | iex
-```
-
 > [!NOTE]
 > The installers verify the downloaded archive against the release's `checksums.txt`. That detects a corrupted or truncated download, but both files come from the same GitHub release, so it does not protect against a compromised release. Releases are not signed yet. If you need stronger guarantees, review the script first and install from a package manager.
 
