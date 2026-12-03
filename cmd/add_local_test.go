@@ -12,7 +12,7 @@ import (
 
 	"fontget/internal/installations"
 	"fontget/internal/platform"
-	"fontget/internal/shared"
+	"fontget/internal/backupmeta"
 	"fontget/internal/testutil"
 )
 
@@ -263,7 +263,7 @@ func TestInstallLocalPath_BackupZip(t *testing.T) {
 	dir := t.TempDir()
 	zipPath := filepath.Join(dir, "backup.zip")
 	data := testutil.MinimalTTF("BackupFam", "Regular")
-	writeLocalZip(t, zipPath, shared.BackupZipComment, map[string][]byte{
+	writeLocalZip(t, zipPath, backupmeta.ZipComment, map[string][]byte{
 		"Other/BackupFam/BackupFam-Regular.ttf": data,
 	})
 

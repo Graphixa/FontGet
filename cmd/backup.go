@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"fontget/internal/backupmeta"
 	"fontget/internal/cmdutils"
 	"fontget/internal/components"
 	"fontget/internal/output"
@@ -440,7 +441,7 @@ func createBackupZipArchive(sourceFamilyMap map[string]map[string][]fontFileInfo
 	}()
 
 	zipWriter = zip.NewWriter(zipFile)
-	if err := zipWriter.SetComment(shared.BackupZipComment); err != nil {
+	if err := zipWriter.SetComment(backupmeta.ZipComment); err != nil {
 		GetLogger().Error("Failed to set backup zip comment: %v", err)
 		return nil, fmt.Errorf("unable to mark backup archive: %w", err)
 	}

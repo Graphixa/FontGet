@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"fontget/internal/shared"
+	"fontget/internal/backupmeta"
 )
 
 func TestBackupZipCommentIsSet(t *testing.T) {
@@ -19,7 +19,7 @@ func TestBackupZipCommentIsSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	zw := zip.NewWriter(f)
-	if err := zw.SetComment(shared.BackupZipComment); err != nil {
+	if err := zw.SetComment(backupmeta.ZipComment); err != nil {
 		t.Fatal(err)
 	}
 	w, err := zw.Create("Other/Demo/Demo-Regular.ttf")
@@ -41,7 +41,7 @@ func TestBackupZipCommentIsSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	if !shared.IsFontGetBackupComment(r.Comment) {
+	if !backupmeta.IsBackupComment(r.Comment) {
 		t.Fatalf("comment = %q, want FontGet backup marker", r.Comment)
 	}
 }

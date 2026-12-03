@@ -271,7 +271,7 @@ Treat that output as **informational triage**, not as the same bar as CI.
 - Uses progress bar for backup operation with smooth per-file progress updates
 - **Date-based Filenames**: Default filename format is `font-backup-YYYY-MM-DD.zip` (e.g., `font-backup-2024-01-15.zip`)
 - **Overwrite Confirmation**: Prompts user before overwriting existing backup files
-- **Zip comment marker**: Writes `FontGet backup;format=1` (`shared.BackupZipComment`) so `fontget add` can detect FontGet backups
+- **Zip comment marker**: Writes `FontGet backup;format=1` (`backupmeta.ZipComment`) so `fontget add` can detect FontGet backups
 
 **Key Functions**:
 - `backupCmd.RunE`: Main backup execution
