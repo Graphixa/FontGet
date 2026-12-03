@@ -986,8 +986,8 @@ Treat that output as **informational triage**, not as the same bar as CI.
 **Status**: ✅ Active - Development guidelines
 
 ### `docs/maintenance/documentation-sync.md`
-**Purpose**: Documentation synchronization process and flag-audit stats
-**Related**: `docs/maintenance/audit-flags.go` scans `cmd/` for flag registrations
+**Purpose**: Documentation synchronization process and flag inventory
+**Related**: flag registrations are listed with `rg` over `cmd/` (see the sync doc)
 
 **Status**: ✅ Active - Documentation management
 

@@ -54,7 +54,7 @@ For where new code should go, see [Codebase layout guidelines](development/guide
 ### Documentation
 - Update `docs/usage.md` for user-facing changes
 - Update `docs/development/codebase.md` for architectural changes
-- Run the documentation audit: `go run docs/maintenance/audit-flags.go cmd/`
+- Check flags against the docs: `rg -n "(Flags|PersistentFlags)\(\)\.\w+\(" cmd --glob "!*_test.go"` and compare with `fontget <command> --help`
 
 ## Pull Request Process
 
@@ -62,7 +62,7 @@ For where new code should go, see [Codebase layout guidelines](development/guide
 2. Make your changes
 3. Test thoroughly
 4. Update documentation if needed
-5. Run the audit script to check documentation sync
+5. Check flag registrations against the docs (see Documentation above)
 6. Submit a pull request with a clear description
 
 ## Reporting Issues

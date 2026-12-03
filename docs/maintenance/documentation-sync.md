@@ -6,40 +6,16 @@ This document outlines the process for keeping FontGet's command reference docum
 
 The FontGet CLI tool has many flags and commands that need to be accurately documented. This process ensures that the `docs/usage.md` file stays current with the actual implementation.
 
-## Current Status
+## Flag Inventory
 
-**Last Audit Date**: 2026-10-03 (from `go run docs/maintenance/audit-flags.go cmd/`)
+The flag-audit script (`docs/maintenance/audit-flags.go`) was removed. Flags are registered directly in `cmd/` with `Flags()` / `PersistentFlags()` calls, so list them with ripgrep:
 
-### Summary Statistics
-- **Total Commands / subcommands scanned**: 30
-- **Total Flags**: 47
-  - **Global Flags**: 6
-  - **Local Flags**: 41
-
-## Audit Script
-
-### Location
-`docs/maintenance/audit-flags.go`
-
-### Purpose
-Automatically scans all command files in the `cmd/` directory and extracts:
-- All command definitions (`*Cmd` variables)
-- All flag registrations: `String`/`Bool`/`Int`, `*P`, and `*Var` / `*VarP`
-- Flag types, short forms, defaults, and usage descriptions
-- Global vs local flag classification
-- Sync check against `docs/usage.md` (missing code flags + doc-only flag bullets)
-
-### Usage
 ```bash
 # Run from project root
-go run docs/maintenance/audit-flags.go cmd/
+rg -n "(Flags|PersistentFlags)\(\)\.\w+\(" cmd --glob "!*_test.go"
 ```
 
-### Output
-The script provides:
-1. **Complete flag inventory** - Lists all commands and their flags
-2. **Documentation sync check** - Flags missing from `docs/usage.md`, and doc-only flag bullets not registered in `cmd/`
-3. **Summary statistics** - Total commands, flags, and global vs local counts
+The `--help` output of each command is the authoritative flag list. Compare it with `docs/usage.md` by hand.
 
 ## Documentation Checklist
 
@@ -51,7 +27,7 @@ Before each release, verify the following:
 - [ ] Command purposes and examples are accurate
 
 ### ✅ Flag Coverage
-- [ ] All flags from audit script are in documentation
+- [ ] All flags from the registration list are in documentation
 - [ ] Flag short forms (-v, -f, etc.) are documented
 - [ ] Flag descriptions match the actual usage strings
 - [ ] Global flags are clearly marked as "Available on all commands"
@@ -68,16 +44,16 @@ Before each release, verify the following:
 
 ## Manual Verification Steps
 
-### 1. Run the Audit Script
+### 1. List Flag Registrations
 ```bash
-go run docs/maintenance/audit-flags.go cmd/
+rg -n "(Flags|PersistentFlags)\(\)\.\w+\(" cmd --glob "!*_test.go"
 ```
 
 ### 2. Check for Missing Flags
-Look for any flags listed in the "Missing flags in documentation" section and add them to `docs/usage.md`.
+Compare each command's `--help` output with its section in `docs/usage.md`, and add any flag that is missing.
 
 ### 3. Verify Flag Descriptions
-Compare the audit output with the documentation to ensure:
+Compare the registrations and `--help` output with the documentation to ensure:
 - Flag names match exactly
 - Short forms are correct
 - Usage descriptions are accurate
@@ -127,7 +103,7 @@ fontget search --help
 ## Maintenance Schedule
 
 ### Before Each Release
-1. Run the audit script
+1. List flag registrations (see Flag Inventory)
 2. Update documentation for any new flags
 3. Verify all examples work
 4. Check help output consistency
@@ -183,14 +159,14 @@ When adding new flags, use this template:
 - Flag usage validation
 
 ### Current Limitations
-- Command section matching uses `## Title` headers in `docs/usage.md`; nested subcommand flags may fall back to whole-doc search
+- No automated check that `docs/usage.md` matches the code; the comparison is manual
 - No automated example testing
 - No validation of flag descriptions against actual usage strings
 
 ## Contact
 
 If you find discrepancies between the code and documentation, please:
-1. Run the audit script to confirm
+1. List flag registrations to confirm
 2. Update the documentation
 3. Test the changes
 4. Submit a pull request
