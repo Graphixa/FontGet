@@ -59,11 +59,32 @@ func TestTrackingFontIDForScope(t *testing.T) {
 	}
 }
 
+func TestMachineWideRemovalHint(t *testing.T) {
+	cases := []struct {
+		goos     string
+		want     string
+		mustNot  string
+		wantFull string
+	}{
+		{"windows", "as administrator", "sudo", "still installed machine-wide (all users)"},
+		{"linux", "'sudo fontget remove <font>'", "administrator", "still installed machine-wide (all users)"},
+		{"darwin", "'sudo fontget remove <font>'", "administrator", "still installed machine-wide (all users)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.goos, func(t *testing.T) {
+			got := machineWideRemovalHint(tc.goos)
+			if !strings.Contains(got, tc.want) || strings.Contains(got, tc.mustNot) || !strings.Contains(got, tc.wantFull) {
+				t.Fatalf("machineWideRemovalHint(%q) = %q", tc.goos, got)
+			}
+		})
+	}
+}
+
 func TestOppositeScopeRemovalHint(t *testing.T) {
 	t.Run("not elevated names the privilege needed", func(t *testing.T) {
 		got := oppositeScopeRemovalHint("machine", newScopedFM(t, false))
-		if !strings.Contains(got, "still installed machine-wide") || !strings.Contains(got, "administrator") {
-			t.Fatalf("hint should mention machine-wide and administrator: %q", got)
+		if !strings.Contains(got, "still installed machine-wide (all users)") {
+			t.Fatalf("hint should say the font is still installed machine-wide: %q", got)
 		}
 	})
 	t.Run("elevated keeps the plain scope hint", func(t *testing.T) {

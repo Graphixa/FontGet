@@ -17,6 +17,20 @@ import (
 // user-facing elevation instructions and no further error output is needed.
 var ErrElevationRequired = errors.New("elevation required")
 
+// ElevationPrivileges names the privilege level a user needs on the given OS
+// ("administrator privileges" on Windows, "root privileges" on macOS and Linux), so
+// messages about elevation read the same way as PrintElevationHelp.
+func ElevationPrivileges(goos string) string {
+	switch goos {
+	case "windows":
+		return "administrator privileges"
+	case "darwin", "linux":
+		return "root privileges"
+	default:
+		return "elevated privileges"
+	}
+}
+
 // PrintElevationHelp prints platform-specific elevation instructions
 func PrintElevationHelp(cmd *cobra.Command, platform string) {
 	// No leading blank line - commands already start with a blank line per spacing framework

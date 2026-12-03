@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	"fontget/internal/cmdutils"
 	"fontget/internal/installations"
 	"fontget/internal/output"
 	"fontget/internal/platform"
@@ -25,16 +27,18 @@ import (
 //     install succeeds, remove the now-redundant user-scope copy ("promote")
 
 const (
-	noteMachineWideSkip     = "already installed machine-wide"
+	noteMachineWideSkip     = "already installed machine-wide (all users)"
 	noteForceMachineWide    = "updated machine-wide"
 	notePromotedUserCopy    = "replaced user-scope copy"
 	notePromoteUserCopyFail = "user-scope copy not removed"
-	msgAlreadyMachineWide   = "Already installed machine-wide"
+	msgAlreadyMachineWide   = "Already installed machine-wide (all users)"
 )
 
 // errMachineWideNeedsElevation is returned when --force would update a machine-wide
-// font from a session that cannot write to the machine font directory.
-var errMachineWideNeedsElevation = errors.New("installed machine-wide; run as administrator to update it")
+// font from a session that cannot write to the machine font directory. Callers prefix it
+// with the font name ("Roboto is installed machine-wide (all users); ...") and print the
+// platform's elevation help once per run.
+var errMachineWideNeedsElevation = errors.New("installed machine-wide (all users); updating it requires " + cmdutils.ElevationPrivileges(runtime.GOOS))
 
 // userCopy is a FontGet-managed user-scope install that a machine-scope install replaces.
 type userCopy struct {

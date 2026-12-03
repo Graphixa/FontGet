@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -669,6 +670,9 @@ Fonts are installed by Font ID. Missing fonts are skipped with a warning.`,
 							})
 							return shared.ErrOperationCancelled
 						}
+						if errors.Is(err, errMachineWideNeedsElevation) {
+							status.NeedsElevation = true
+						}
 						if result != nil {
 							status.Failed += result.Failed
 							status.Installed += result.Success
@@ -743,6 +747,11 @@ Fonts are installed by Font ID. Missing fonts are skipped with a warning.`,
 			SkippedLabel: "Skipped",
 			FailedLabel:  "Failed",
 		}, output.IsVerboseOutputEnabled())
+
+		if status.NeedsElevation {
+			fmt.Println()
+			cmdutils.PrintElevationHelp(cmd, runtime.GOOS)
+		}
 
 		GetLogger().Info("Import complete - Installed: %d, Skipped: %d, Failed: %d",
 			status.Installed, status.Skipped, status.Failed)

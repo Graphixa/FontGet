@@ -111,8 +111,8 @@ Fonts can also be installed from a local font file, folder, or zip archive (incl
 - You can pass multiple font names or IDs in one command.
 - **Scope (`--scope`):** By default, fonts are installed for your user only. With `sudo` or from an elevated terminal, FontGet will install fonts system-wide unless you add `--scope user`. Use `--scope machine` to specifically install fonts system-wide (so long as you have the write permissions).
 - **One scope per font:** A font installed machine-wide is already available to every user, so FontGet keeps each Font ID in a single scope:
-  - Installing a font to user scope when it is already installed machine-wide is skipped ("already installed machine-wide").
-  - `--force` updates the machine-wide copy instead, which needs an elevated terminal. Without one, FontGet tells you to run as administrator.
+  - Installing a font to user scope when it is already installed machine-wide is skipped ("already installed machine-wide (all users)").
+  - `--force` updates the machine-wide copy instead, which needs an elevated terminal (administrator on Windows, `sudo` on macOS and Linux). Without one, FontGet says so and prints the command to re-run, for example `sudo fontget add roboto --force`. If `sudo` cannot find `fontget` (it may live in `~/.local/bin` or `~/go/bin`), use `sudo $(which fontget) add roboto --force`.
   - Installing to machine scope when FontGet previously installed the same font for your user replaces that user copy, because the machine-wide copy now covers you. If the user copy cannot be removed, the install still succeeds and says so.
 
 ### Examples
@@ -153,7 +153,7 @@ Remove fonts from your system.
 - `--scope, -s` - Removal scope (`user`, `machine`, or `all`; system-wide requires admin). When omitted, scope is auto-detected from elevation.
 
 ### Notes
-- **Default scope:** From an elevated terminal (or with `sudo`), `remove` removes the font from every scope it is installed in. Otherwise it removes your user copy only. If a machine-wide copy remains, FontGet tells you it is still installed machine-wide and that removing it needs administrator rights.
+- **Default scope:** From an elevated terminal (or with `sudo`), `remove` removes the font from every scope it is installed in. Otherwise it removes your user copy only. If a machine-wide copy remains, FontGet tells you it is still installed machine-wide (all users) and how to remove it (`sudo fontget remove <font>` on macOS and Linux, or run as administrator on Windows).
 - Fonts can be specified by name (e.g., "Roboto") or Font ID (e.g., "google.roboto").
 - Names with spaces must be quoted: "Open Sans".
 - You can remove multiple fonts in one command.

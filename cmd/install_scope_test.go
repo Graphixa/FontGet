@@ -7,10 +7,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"fontget/internal/cmdutils"
 	"fontget/internal/installations"
 	"fontget/internal/platform"
 	"fontget/internal/repo"
@@ -184,8 +186,19 @@ func TestInstallFont_ForceMachineWideNeedsElevation(t *testing.T) {
 	if res == nil || res.Status != InstallStatusFailed {
 		t.Fatalf("expected failed result, got %+v", res)
 	}
-	if !strings.Contains(err.Error(), "run as administrator") {
-		t.Fatalf("error should tell the user what to do: %v", err)
+	want := "is installed machine-wide (all users); updating it requires " + cmdutils.ElevationPrivileges(runtime.GOOS)
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error should say what is needed (%q): %v", want, err)
+	}
+	status := &InstallationStatus{}
+	recordItemFailure(status, res, err)
+	if !status.NeedsElevation {
+		t.Fatal("an elevation failure should make the command print elevation help")
+	}
+	plain := &InstallationStatus{}
+	recordItemFailure(plain, nil, errors.New("download failed"))
+	if plain.NeedsElevation {
+		t.Fatal("other failures must not print elevation help")
 	}
 	if hits.Load() != 0 || dirHasFile(t, fm.user.dir, "ScopeFam.ttf") {
 		t.Fatal("nothing should be downloaded or installed")

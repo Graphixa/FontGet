@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -42,6 +43,9 @@ type InstallationStatus struct {
 	FailedItems int // failed work items (families/packages)
 	Details     []string
 	Errors      []string // Track individual error messages
+	// NeedsElevation is set when a font was machine-wide and could not be updated without
+	// elevated privileges, so the command prints the elevation help once at the end.
+	NeedsElevation bool
 }
 
 // FontOperationDetails tracks detailed information about each font operation
@@ -686,6 +690,11 @@ func addRunE(createFontManager func() (platform.FontManager, error)) func(*cobra
 			FailedLabel:  "Failed",
 		}, showSummary)
 
+		if status.NeedsElevation {
+			fmt.Println()
+			cmdutils.PrintElevationHelp(cmd, runtime.GOOS)
+		}
+
 		GetLogger().Info("Installation complete - Installed: %d, Skipped: %d, Failed: %d, FailedItems: %d",
 			status.Installed, status.Skipped, status.Failed, status.FailedItems)
 
@@ -1314,7 +1323,7 @@ func makeUserFriendlyError(fontName string, err error) string {
 	}
 
 	if strings.Contains(errStr, "access denied") {
-		return fmt.Sprintf("%s could not be installed due to access denied. You may need administrator privileges.", fontName)
+		return fmt.Sprintf("%s could not be installed due to access denied. You may need %s.", fontName, cmdutils.ElevationPrivileges(runtime.GOOS))
 	}
 
 	if strings.Contains(errStr, "already exists") {

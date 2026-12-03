@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"fontget/internal/cmdutils"
@@ -121,10 +122,20 @@ func trackingFontIDForScope(fontID string, reg *installations.Registry, scope pl
 func oppositeScopeRemovalHint(oppositeScopeName string, fm platform.FontManager) string {
 	if oppositeScopeName == string(platform.MachineScope) && fm != nil && fm.RequiresElevation(platform.MachineScope) {
 		if elevated, err := fm.IsElevated(); err == nil && !elevated {
-			return "The following font(s) are still installed machine-wide. Run as administrator with '--scope machine' to remove them:"
+			return machineWideRemovalHint(runtime.GOOS)
 		}
 	}
 	return fmt.Sprintf("The following font(s) are installed in the '%s' scope, use '--scope %s' to remove them:", oppositeScopeName, oppositeScopeName)
+}
+
+// machineWideRemovalHint is the header shown when a machine-wide copy remains that this
+// session cannot remove. An elevated run removes every scope by default, so no flag is needed.
+func machineWideRemovalHint(goos string) string {
+	const header = "The following font(s) are still installed machine-wide (all users)."
+	if goos == "windows" {
+		return header + " Run 'fontget remove <font>' as administrator to remove them:"
+	}
+	return header + " Run 'sudo fontget remove <font>' to remove them:"
 }
 
 func oppositeInstallationScope(scope platform.InstallationScope) (platform.InstallationScope, string) {

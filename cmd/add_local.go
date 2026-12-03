@@ -376,6 +376,9 @@ const (
 
 func recordItemFailure(status *InstallationStatus, result *InstallResult, err error) {
 	status.FailedItems++
+	if errors.Is(err, errMachineWideNeedsElevation) {
+		status.NeedsElevation = true
+	}
 	if result != nil {
 		status.Installed += result.Success
 		status.Skipped += result.Skipped
