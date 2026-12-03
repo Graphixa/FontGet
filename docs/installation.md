@@ -389,11 +389,20 @@ If you see permission errors:
 | Variable | Description |
 |----------|-------------|
 | `FONTGET_VERSION` | Version to install (default: `latest`). The `v` prefix is optional. |
+| `FONTGET_INSTALL_DIR` | Custom installation location for `fontget.exe`. Defaults to `%LOCALAPPDATA%\Programs\FontGet`. |
+| `FONTGET_DRY_RUN=1` | Print the resolved version, download URL and install path, then exit without installing. |
 | `FONTGET_NONINTERACTIVE=1` | Skip the interactive Continue prompt. |
 | `CI` | Any non-empty value skips the Continue prompt (CI-friendly). |
 | `NO_COLOR=1` | Disable ANSI colors in installer messages. |
 
-The installer places the binary in **`%USERPROFILE%\AppData\Local\Programs\FontGet`** and automatically adds this directory to your user **PATH** if not already present.
+The installer places the binary in **`%LOCALAPPDATA%\Programs\FontGet`** (unless `FONTGET_INSTALL_DIR` is set) and automatically adds this directory to your user **PATH** if not already present.
+
+Notes for scripts and CI:
+
+- The installer runs in its own scope, so piping it to `iex` does not change your `$ErrorActionPreference`, and a failure throws an error instead of closing your PowerShell window. In a script, check for a non-zero exit code (for example with `powershell -Command "irm ... | iex"`).
+- Set variables before the pipe on Windows: `$env:FONTGET_VERSION = "2.2.0"; irm ... | iex`.
+- **GitHub Actions:** the user PATH change does not carry over to later steps in the same job. Add the install directory to `$GITHUB_PATH`, for example `"$env:LOCALAPPDATA\Programs\FontGet" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH`.
+- If `fontget.exe` is running during an upgrade, the installer stops with a message asking you to close it and run it again.
 
 Common environment variables for non-interactive automation:
 
