@@ -29,7 +29,7 @@ const (
 	MachineScope InstallationScope = "machine"
 )
 
-// installFailPoint is a test-only hook that stops placeFontFile after the named step.
+// installFailPoint is a test-only hook that stops PlaceFontFile after the named step.
 type installFailPoint string
 
 const (

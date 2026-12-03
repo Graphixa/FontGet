@@ -14,7 +14,7 @@ func TestPlaceFontFileCreates(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mut FileMutation
-	if _, err := placeFontFile(src, dst, false, &InstallFontOptions{Mutation: &mut}); err != nil {
+	if _, err := PlaceFontFile(src, dst, false, &InstallFontOptions{Mutation: &mut}); err != nil {
 		t.Fatal(err)
 	}
 	if !mut.Created || mut.Replaced {
@@ -37,7 +37,7 @@ func TestPlaceFontFileForceReplaceLeavesOldOnInjectedFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mut FileMutation
-	_, err := placeFontFile(src, dst, true, &InstallFontOptions{Mutation: &mut, failPoint: failReplace})
+	_, err := PlaceFontFile(src, dst, true, &InstallFontOptions{Mutation: &mut, failPoint: failReplace})
 	if err == nil {
 		t.Fatal("expected injected replace failure")
 	}
@@ -56,7 +56,7 @@ func TestPlaceFontFileForceOverwrites(t *testing.T) {
 	dst := filepath.Join(dir, "dst.ttf")
 	_ = os.WriteFile(src, []byte("new-bytes-here"), 0644)
 	_ = os.WriteFile(dst, []byte("old-bytes-here"), 0644)
-	mut, err := placeFontFile(src, dst, true, nil)
+	mut, err := PlaceFontFile(src, dst, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestPlaceFontFileCopyAfterWriteTracksPartial(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mut FileMutation
-	_, err := placeFontFile(src, dst, false, &InstallFontOptions{Mutation: &mut, failPoint: failCopyAfterWrite})
+	_, err := PlaceFontFile(src, dst, false, &InstallFontOptions{Mutation: &mut, failPoint: failCopyAfterWrite})
 	if err == nil {
 		t.Fatal("expected copy-after-write failure")
 	}
@@ -118,7 +118,7 @@ func TestPlaceFontFileSkipWithoutForce(t *testing.T) {
 	dst := filepath.Join(dir, "dst.ttf")
 	_ = os.WriteFile(src, []byte("new"), 0644)
 	_ = os.WriteFile(dst, []byte("old"), 0644)
-	if _, err := placeFontFile(src, dst, false, nil); err == nil {
+	if _, err := PlaceFontFile(src, dst, false, nil); err == nil {
 		t.Fatal("expected already installed")
 	}
 	got, _ := os.ReadFile(dst)

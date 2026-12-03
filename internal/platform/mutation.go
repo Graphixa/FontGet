@@ -7,10 +7,6 @@ import (
 	"time"
 )
 
-func PlaceFontFile(src, dest string, force bool, opts *InstallFontOptions) (FileMutation, error) {
-	return placeFontFile(src, dest, force, opts)
-}
-
 func failPointError(point installFailPoint) error {
 	return fmt.Errorf("injected failure at %s", point)
 }
@@ -48,9 +44,9 @@ func removeTracked(mut *FileMutation, path string) {
 	mut.ArtifactPaths = out
 }
 
-// placeFontFile copies src to dest. New installs stage then rename. Force replace
+// PlaceFontFile copies src to dest. New installs stage then rename. Force replace
 // overwrites in place (no backup) — fonts are re-downloadable.
-func placeFontFile(src, dest string, force bool, opts *InstallFontOptions) (FileMutation, error) {
+func PlaceFontFile(src, dest string, force bool, opts *InstallFontOptions) (FileMutation, error) {
 	var mut FileMutation
 	mut.DestPath = dest
 

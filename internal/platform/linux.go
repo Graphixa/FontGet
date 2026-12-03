@@ -82,7 +82,7 @@ func (m *linuxFontManager) InstallFont(fontPath string, scope InstallationScope,
 
 	targetPath := filepath.Join(targetDir, fontName)
 
-	mut, err := placeFontFile(fontPath, targetPath, force, opts)
+	mut, err := PlaceFontFile(fontPath, targetPath, force, opts)
 	if err != nil {
 		return err
 	}

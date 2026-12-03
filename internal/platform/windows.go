@@ -99,7 +99,7 @@ func (m *windowsFontManager) InstallFont(fontPath string, scope InstallationScop
 	}
 
 	logger.Debug("Placing font file at destination...")
-	mut, err := placeFontFile(fontPath, targetPath, force, opts)
+	mut, err := PlaceFontFile(fontPath, targetPath, force, opts)
 	if err != nil {
 		logger.Error("Failed to place font file at %s: %v", targetPath, err)
 		if existed {
