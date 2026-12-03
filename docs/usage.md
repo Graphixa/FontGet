@@ -347,8 +347,7 @@ Export installed fonts to a JSON manifest file that can be used to restore fonts
 - `--output, -o` - Output file path (default: fonts-export.json). Can specify directory or full file path
 - `--match, -m` - Export only fonts that match the specified string (name or family)
 - `--source, -s` - Export only fonts from the given source (e.g., "Google Fonts", "Nerd Fonts", "Fontsource" etc.)
-- `--all, -a` - Export all installed fonts, including those without Font IDs (cannot be used with `--matched`)
-- `--matched` - Export only fonts that match repository entries (default; cannot be used with `--all`)
+- `--all, -a` - Export all installed fonts, including those without Font IDs. Without `--all`, only fonts that match repository entries are exported (the default)
 - `--force, -f` - Overwrite existing file without confirmation
 
 ### Notes
@@ -584,7 +583,7 @@ fontget completion powershell --install
 | &nbsp;&nbsp;&nbsp;- `reset` | Reset to defaults |  |
 | &nbsp;&nbsp;&nbsp;- `set` | Set a config key | `<key> <value>` |
 | `theme` | Interactive theme selector |  |
-| `export` | Export fonts to manifest | `--output, -o`, `--match, -m`, `--source, -s`, `--all, -a`, `--force, -f`, `--matched` |
+| `export` | Export fonts to manifest | `--output, -o`, `--match, -m`, `--source, -s`, `--all, -a`, `--force, -f` |
 | `backup` | Backup font files to zip | `--force, -f`, `--scope, -s` |
 | `import` | Import fonts from manifest | `--scope, -s`, `--force, -f` |
 | `version` | Display version and build information | `--release-notes` |

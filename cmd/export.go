@@ -101,7 +101,8 @@ System fonts are always excluded. Output path can be positional or -o.`,
 		matchFilter, _ := cmd.Flags().GetString("match")
 		sourceFilter, _ := cmd.Flags().GetString("source")
 		exportAll, _ := cmd.Flags().GetBool("all")
-		onlyMatched, _ := cmd.Flags().GetBool("matched")
+		// Default: only fonts with Font IDs (matched to the repository) unless --all is set.
+		onlyMatched := !exportAll
 		force, _ := cmd.Flags().GetBool("force")
 
 		// Determine output file path (use arg if provided, otherwise use flag or default)
@@ -138,20 +139,10 @@ System fonts are always excluded. Output path can be positional or -o.`,
 		outputFile = normalizedPath
 
 		// Validate flags
-		if exportAll && onlyMatched {
-			cmdutils.PrintError("Cannot use --all and --matched together")
-			fmt.Println()
-			return nil
-		}
 		if matchFilter != "" && sourceFilter != "" {
 			cmdutils.PrintError("Cannot use --match and --source together")
 			fmt.Println()
 			return nil
-		}
-
-		// Default to only matched fonts if no flags specified
-		if !exportAll && !onlyMatched {
-			onlyMatched = true
 		}
 
 		// Verbose output
@@ -825,6 +816,5 @@ func init() {
 	exportCmd.Flags().StringP("match", "m", "", "Export fonts matching this string")
 	exportCmd.Flags().StringP("source", "s", "", "Filter by source (e.g. Google Fonts)")
 	exportCmd.Flags().BoolP("all", "a", false, "Include fonts without Font IDs")
-	exportCmd.Flags().Bool("matched", false, "Only fonts with Font IDs (default; not with --all)")
 	exportCmd.Flags().BoolP("force", "f", false, "Overwrite existing file without confirmation")
 }

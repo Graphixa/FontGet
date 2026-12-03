@@ -327,7 +327,7 @@ Treat that output as **informational triage**, not as the same bar as CI.
 - **Date-based Naming**: Default filenames include date for easy organization
 - **Safe Overwrite**: Confirmation dialog prevents accidental overwrites
 - **Font Matching**: Uses optimized index-based matching to repository entries
-- **Filtering**: Supports `--match`, `--source`, `--all`, and `--matched` flags
+- **Filtering**: Supports `--match`, `--source`, and `--all` flags
 - **Export Manifest**: JSON structure with metadata, font details, and variants
 - **Nerd Fonts Handling**: Groups multiple families under one Font ID entry with `family_names` array
 
