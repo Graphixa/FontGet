@@ -116,11 +116,6 @@ func (m *windowsFontManager) InstallFont(fontPath string, scope InstallationScop
 		*opts.Mutation = mut
 	}
 
-	if opts != nil && opts.FailPoint == InstallFailRegister {
-		_ = RollbackMutation(mut)
-		return failPointError(InstallFailRegister)
-	}
-
 	logger.Debug("Adding font resource...")
 	if err := AddFontResource(targetPath); err != nil {
 		logger.Error("Failed to add font resource at %s: %v", targetPath, err)

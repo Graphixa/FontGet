@@ -658,7 +658,6 @@ Fonts are installed by Font ID. Missing fonts are skipped with a warning.`,
 						nil,
 						true,
 						onProgress,
-						nil,
 					)
 
 					if err != nil {
@@ -795,7 +794,6 @@ func importFontsInDebugMode(fontManager platform.FontManager, fontsToInstall []F
 			fontDir,
 			nil,
 			false,
-			nil,
 			nil,
 		)
 

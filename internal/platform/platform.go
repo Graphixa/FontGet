@@ -29,14 +29,12 @@ const (
 	MachineScope InstallationScope = "machine"
 )
 
-// InstallFailPoint is a test-only hook that stops an install after the named step.
-type InstallFailPoint string
+// installFailPoint is a test-only hook that stops placeFontFile after the named step.
+type installFailPoint string
 
 const (
-	InstallFailNone           InstallFailPoint = ""
-	InstallFailCopyAfterWrite InstallFailPoint = "copy-after-write"
-	InstallFailReplace        InstallFailPoint = "replace"
-	InstallFailRegister       InstallFailPoint = "register"
+	failCopyAfterWrite installFailPoint = "copy-after-write"
+	failReplace        installFailPoint = "replace"
 )
 
 // FileMutation records destination and registration changes so a package can roll them back.
@@ -76,8 +74,8 @@ type InstallFontOptions struct {
 	SkipPostInstallCacheRefresh bool
 	// Mutation, when non-nil, is filled with the destination change performed by this call.
 	Mutation *FileMutation
-	// FailPoint is a test hook. Production code must leave it empty.
-	FailPoint InstallFailPoint
+	// failPoint is a test hook. Production code never sets it.
+	failPoint installFailPoint
 }
 
 // RemoveFontOptions configures RemoveFont. A nil opts value keeps legacy behavior (run post-remove cache/notify after each RemoveFont).

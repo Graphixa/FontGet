@@ -615,7 +615,6 @@ func runUnifiedAddSession(
 						staging,
 						suppressVerboseDownloads,
 						onProgress,
-						nil,
 					)
 					if err != nil {
 						if IsCancelErr(err) {
@@ -815,7 +814,7 @@ func installLocalFontGroup(
 	track.installSrc = installSrc
 
 	installed, skipped, failed, details, errs, downloadSize, _, ierr := installDownloadedFonts(
-		ctx, paths, fontManager, installScope, fontDir, force, onProgress, nil, track, false,
+		ctx, paths, fontManager, installScope, fontDir, force, onProgress, track, false,
 	)
 	if ierr != nil {
 		status := InstallStatusFailed

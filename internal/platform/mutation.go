@@ -11,7 +11,7 @@ func PlaceFontFile(src, dest string, force bool, opts *InstallFontOptions) (File
 	return placeFontFile(src, dest, force, opts)
 }
 
-func failPointError(point InstallFailPoint) error {
+func failPointError(point installFailPoint) error {
 	return fmt.Errorf("injected failure at %s", point)
 }
 
@@ -82,7 +82,7 @@ func createNewFontFile(src, dest string, mut *FileMutation, opts *InstallFontOpt
 		removeTracked(mut, staged)
 		return fmt.Errorf("stage new font: %w", err)
 	}
-	if opts != nil && opts.FailPoint == InstallFailCopyAfterWrite {
+	if opts != nil && opts.failPoint == failCopyAfterWrite {
 		// Staged bytes exist; leave DestPath unset as Created. Caller still gets mutation via export
 		// so staged artifact is cleaned. Simulate "partial dest" by also creating dest then failing.
 		partial := dest
@@ -90,7 +90,7 @@ func createNewFontFile(src, dest string, mut *FileMutation, opts *InstallFontOpt
 			mut.Created = true
 			mut.DestPath = dest
 		}
-		return failPointError(InstallFailCopyAfterWrite)
+		return failPointError(failCopyAfterWrite)
 	}
 
 	if err := os.Rename(staged, dest); err != nil {
@@ -112,8 +112,8 @@ func createNewFontFile(src, dest string, mut *FileMutation, opts *InstallFontOpt
 
 func replaceExistingFontFile(src, dest string, mut *FileMutation, opts *InstallFontOptions) error {
 	mut.Replaced = true
-	if opts != nil && opts.FailPoint == InstallFailReplace {
-		return failPointError(InstallFailReplace)
+	if opts != nil && opts.failPoint == failReplace {
+		return failPointError(failReplace)
 	}
 
 	staged := uniqueArtifact(dest, "new")
@@ -122,8 +122,8 @@ func replaceExistingFontFile(src, dest string, mut *FileMutation, opts *InstallF
 		removeTracked(mut, staged)
 		return fmt.Errorf("stage replacement: %w", err)
 	}
-	if opts != nil && opts.FailPoint == InstallFailCopyAfterWrite {
-		return failPointError(InstallFailCopyAfterWrite)
+	if opts != nil && opts.failPoint == failCopyAfterWrite {
+		return failPointError(failCopyAfterWrite)
 	}
 
 	if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {

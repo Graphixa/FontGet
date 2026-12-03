@@ -146,8 +146,9 @@ func TestDisplayedErrorSkipsDuplicate(t *testing.T) {
 }
 
 type copyFontManager struct {
-	dir        string
-	registered map[string]bool
+	dir          string
+	registered   map[string]bool
+	failRegister bool // report an injected failure after the file is placed and registered
 }
 
 func (m *copyFontManager) FlushFontCache(scope platform.InstallationScope) error { return nil }
@@ -175,7 +176,7 @@ func (m *copyFontManager) InstallFont(fontPath string, scope platform.Installati
 	if opts.Mutation != nil {
 		*opts.Mutation = mut
 	}
-	if opts.FailPoint == platform.InstallFailRegister {
+	if m.failRegister {
 		_ = platform.RollbackMutation(mut)
 		return errors.New("injected failure at register")
 	}
@@ -215,7 +216,8 @@ func TestInstallKeepsCompletedFileAfterInjectedFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	installed, _, _, _, _, _, _, err := installDownloadedFonts(context.Background(), []string{pathA, pathB}, fm, platform.UserScope, fontDir, false, nil, &installTestControl{failAfterMutations: 1}, nil, true)
+	setInstallTestHooks(t, &installTestControl{failAfterMutations: 1})
+	installed, _, _, _, _, _, _, err := installDownloadedFonts(context.Background(), []string{pathA, pathB}, fm, platform.UserScope, fontDir, false, nil, nil, true)
 	if err == nil {
 		t.Fatal("expected injected failure")
 	}
@@ -285,7 +287,8 @@ func TestInstallKeepsCompletedFilesAfterLaterInjectedFailure(t *testing.T) {
 	if err := os.WriteFile(pathB, testutil.MinimalTTF("Beta", "Regular"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	installed, _, _, _, _, _, mutations, err := installDownloadedFonts(context.Background(), []string{pathA, pathB}, fm, platform.UserScope, fontDir, false, nil, &installTestControl{failAfterMutations: 2}, nil, true)
+	setInstallTestHooks(t, &installTestControl{failAfterMutations: 2})
+	installed, _, _, _, _, _, mutations, err := installDownloadedFonts(context.Background(), []string{pathA, pathB}, fm, platform.UserScope, fontDir, false, nil, nil, true)
 	if err == nil {
 		t.Fatal("expected injected failure")
 	}
@@ -311,7 +314,8 @@ func TestInstallRegisterFailRollsBack(t *testing.T) {
 	if err := os.WriteFile(src, testutil.MinimalTTF("Face", "Regular"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	_, _, _, _, _, _, mutations, err := installDownloadedFonts(context.Background(), []string{src}, fm, platform.UserScope, fontDir, false, nil, &installTestControl{failRegister: true}, nil, true)
+	fm.failRegister = true
+	_, _, _, _, _, _, mutations, err := installDownloadedFonts(context.Background(), []string{src}, fm, platform.UserScope, fontDir, false, nil, nil, true)
 	if err == nil {
 		t.Fatal("expected register failure")
 	}
@@ -350,7 +354,8 @@ func TestInstallProvenanceFailRollsBackCurrentFile(t *testing.T) {
 		Path:        "ProvFam-Regular.ttf",
 		DownloadURL: srv.URL + "/ProvFam-Regular.ttf",
 	}}
-	res, err := installFont(context.Background(), files, "test.prov", fm, platform.UserScope, false, fontDir, staging, true, nil, &installTestControl{failProvenance: true})
+	setInstallTestHooks(t, &installTestControl{failProvenance: true})
+	res, err := installFont(context.Background(), files, "test.prov", fm, platform.UserScope, false, fontDir, staging, true, nil)
 	if err == nil {
 		t.Fatal("expected provenance failure")
 	}
@@ -433,7 +438,7 @@ func TestInstallFontForceReplaceTrackedPackageUnderSingleLock(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	res, err := installFont(ctx, files, "test.force-lock", fm, platform.UserScope, true, fontDir, staging, true, nil, nil)
+	res, err := installFont(ctx, files, "test.force-lock", fm, platform.UserScope, true, fontDir, staging, true, nil)
 	if err != nil {
 		t.Fatalf("force replace under single lock: %v", err)
 	}

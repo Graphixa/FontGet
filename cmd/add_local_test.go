@@ -400,7 +400,7 @@ func TestInstallDownloadedFonts_DeleteSourcesFalse(t *testing.T) {
 	writeLocalTTF(t, src, "NoDelete", "Regular")
 
 	installed, _, _, _, _, _, _, err := installDownloadedFonts(
-		context.Background(), []string{src}, fm, platform.UserScope, fontDir, false, nil, nil, nil, false,
+		context.Background(), []string{src}, fm, platform.UserScope, fontDir, false, nil, nil, false,
 	)
 	if err != nil {
 		t.Fatal(err)

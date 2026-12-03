@@ -92,10 +92,6 @@ func (m *darwinFontManager) InstallFont(fontPath string, scope InstallationScope
 	if opts != nil && opts.Mutation != nil {
 		*opts.Mutation = mut
 	}
-	if opts != nil && opts.FailPoint == InstallFailRegister {
-		_ = RollbackMutation(mut)
-		return failPointError(InstallFailRegister)
-	}
 
 	skipCache := opts != nil && opts.SkipPostInstallCacheRefresh
 	if !skipCache {

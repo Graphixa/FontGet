@@ -863,7 +863,8 @@ func downloadFontVariants(ctx context.Context, fontFiles []repo.FontFile, stagin
 // installDownloadedFonts installs downloaded font files to system.
 // Cancellation stops before the next file after finishing the current file's place/register/track steps.
 // Successfully completed files are kept; package-wide rollback is not performed.
-func installDownloadedFonts(ctx context.Context, fontPaths []string, fontManager platform.FontManager, installScope platform.InstallationScope, fontDir string, force bool, onProgress ProgressFunc, tc *installTestControl, track *installTracker, deleteSources bool) (installed, skipped, failed int, details []string, errs []string, downloadSize int64, mutations []platform.FileMutation, err error) {
+func installDownloadedFonts(ctx context.Context, fontPaths []string, fontManager platform.FontManager, installScope platform.InstallationScope, fontDir string, force bool, onProgress ProgressFunc, track *installTracker, deleteSources bool) (installed, skipped, failed int, details []string, errs []string, downloadSize int64, mutations []platform.FileMutation, err error) {
+	tc := installTestHooks // test-only failure injection; nil in production
 	start := time.Now()
 	var installedFiles []string
 	var skippedFiles []string
@@ -947,11 +948,6 @@ func installDownloadedFonts(ctx context.Context, fontPaths []string, fontManager
 
 		var mut platform.FileMutation
 		batchOpts.Mutation = &mut
-		if tc != nil && tc.failRegister {
-			batchOpts.FailPoint = platform.InstallFailRegister
-		} else {
-			batchOpts.FailPoint = ""
-		}
 
 		output.GetDebug().State("Installing font file: %s to %s (scope: %s)", fontDisplayName, fontDir, installScope)
 		installErr := fontManager.InstallFont(fontPath, installScope, force, batchOpts)
@@ -1076,15 +1072,17 @@ func installDownloadedFonts(ctx context.Context, fontPaths []string, fontManager
 	return installed, skipped, failed, details, errs, downloadSize, mutations, err
 }
 
-// installTestControl injects package-level failures from tests. Production passes nil.
+// installTestControl injects failures into the install loop from tests.
 type installTestControl struct {
-	failRegister       bool
 	failAfterMutations int // fail when len(mutations) >= N; 0 = off
 	failProvenance     bool
 	// afterTrackedSkip runs after a successful skip+persist. Tests cancel ctx here so the
 	// next loop iteration sees ctx.Err() before processing the following file.
 	afterTrackedSkip func()
 }
+
+// installTestHooks is the failure injector for the running test. Only tests set it; production leaves it nil.
+var installTestHooks *installTestControl
 
 // buildInstallResult builds InstallResult from installation outcomes
 func buildInstallResult(status string, message string, installed, skipped, failed int, details []string, errors []string, downloadSize int64) *InstallResult {
@@ -1117,7 +1115,6 @@ func installFont(
 	staging *platform.OperationStaging,
 	suppressVerboseDownloads bool,
 	onProgress ProgressFunc,
-	tc *installTestControl,
 ) (*InstallResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -1228,7 +1225,7 @@ func installFont(
 	}
 
 	installed, skipped, failed, details, instErrs, downloadSize, _, installErr := installDownloadedFonts(
-		ctx, allFontPaths, fontManager, installScope, fontDir, force, onProgress, tc, track, true)
+		ctx, allFontPaths, fontManager, installScope, fontDir, force, onProgress, track, true)
 
 	if installErr != nil {
 		status := InstallStatusFailed

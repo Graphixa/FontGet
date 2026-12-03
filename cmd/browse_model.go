@@ -591,7 +591,7 @@ func (m *browseModel) startInstallByID(fontID, fontName, sourceLabel string) tea
 			ch <- browseOpProgressMsg{phase: phase, percent: pct}
 		}
 
-		ir, ierr := installFont(ctx, res.Fonts, res.FontID, fm, scope, force, fontDir, nil, true, onProgress, nil)
+		ir, ierr := installFont(ctx, res.Fonts, res.FontID, fm, scope, force, fontDir, nil, true, onProgress)
 		ch <- installFinishedMsg{result: ir, err: browseKeepOpErr(ierr), fontID: fontID}
 	}()
 	return m.waitForOpMsg()
