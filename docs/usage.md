@@ -99,7 +99,7 @@ Fonts can also be installed from a local font file, folder, or zip archive (incl
 
 ### Flags
 - `--scope, -s` - Installation scope: `user` (default) or `machine` (admin required)
-- `--force, -f` - Overwrite existing fonts
+- `--force, -f` - Reinstall even if already installed. Reinstalls in the scope where the font is already installed (see Scope below)
 - `--yes, -y` - Skip confirmation when installing a large local folder/zip (50+ fonts)
 
 ### Notes
@@ -110,6 +110,10 @@ Fonts can also be installed from a local font file, folder, or zip archive (incl
 - Names with spaces must be quoted: "Open Sans".
 - You can pass multiple font names or IDs in one command.
 - **Scope (`--scope`):** By default, fonts are installed for your user only. With `sudo` or from an elevated terminal, FontGet will install fonts system-wide unless you add `--scope user`. Use `--scope machine` to specifically install fonts system-wide (so long as you have the write permissions).
+- **One scope per font:** A font installed machine-wide is already available to every user, so FontGet keeps each Font ID in a single scope:
+  - Installing a font to user scope when it is already installed machine-wide is skipped ("already installed machine-wide").
+  - `--force` updates the machine-wide copy instead, which needs an elevated terminal. Without one, FontGet tells you to run as administrator.
+  - Installing to machine scope when FontGet previously installed the same font for your user replaces that user copy, because the machine-wide copy now covers you. If the user copy cannot be removed, the install still succeeds and says so.
 
 ### Examples
 ```bash
@@ -122,7 +126,7 @@ fontget add "google.roboto"
 # Install multiple fonts at once
 fontget add "google.roboto" "google.open-sans" "nerd.jetbrains-mono"
 
-# Force reinstall existing font
+# Force reinstall (updates the copy in whichever scope it is installed)
 fontget add "roboto" --force
 
 # User scope only (e.g. you used sudo but want fonts under your account, not system-wide)

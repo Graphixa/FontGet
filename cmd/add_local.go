@@ -663,6 +663,7 @@ func runUnifiedAddSession(
 						ErrorMessage: errorMsg,
 						Variants:     variantsWithStatus,
 						Scope:        scopeLabel,
+						Note:         result.Note,
 					})
 					send(components.ProgressUpdateMsg{Percent: OverallWorkPercent(itemIndex, total, ProgressUpdate{Phase: installStepCompleted})})
 				}

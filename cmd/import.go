@@ -707,6 +707,7 @@ Fonts are installed by Font ID. Missing fonts are skipped with a warning.`,
 						Message:      "Installed", // Simple message like add command
 						ErrorMessage: errorMsg,
 						Scope:        "", // Empty for single-scope operations (cleaner output)
+						Note:         result.Note,
 					})
 
 					send(components.ProgressUpdateMsg{Percent: OverallWorkPercent(itemIndex, len(fontsToInstall), ProgressUpdate{Phase: installStepCompleted})})

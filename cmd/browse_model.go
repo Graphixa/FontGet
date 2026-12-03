@@ -442,6 +442,9 @@ func browseResultFromInstall(fontName, source string, msg installFinishedMsg, sc
 	switch msg.result.Status {
 	case InstallStatusCompleted:
 		line := fmt.Sprintf("'%s' successfully installed from %s.", fontName, source)
+		if msg.result.Note != "" {
+			line = fmt.Sprintf("%s (%s)", strings.TrimSuffix(line, "."), msg.result.Note) + "."
+		}
 		return "Installed", false, ui.Text.Render(line)
 	case InstallStatusSkipped:
 		return "Skipped", false, ui.InfoText.Render(msg.result.Message)

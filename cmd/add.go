@@ -84,7 +84,8 @@ type InstallResult struct {
 	Message      string
 	Details      []string // Categorized: installed files, then skipped, then failed
 	Errors       []string
-	DownloadSize int64 // Total size of downloaded files in bytes
+	DownloadSize int64  // Total size of downloaded files in bytes
+	Note         string // Short detail for display: why an install was skipped, or what else changed
 }
 
 // FontToInstall represents a font family to be installed
@@ -1122,11 +1123,37 @@ func installFont(
 	if onProgress != nil {
 		onProgress(ProgressUpdate{Phase: installStepPrecheck, Kind: ProgressFlag, Done: 0, Total: 1})
 	}
-	if !force && fontID != "" && len(fontFiles) > 0 {
-		fontName := ""
-		if fontFiles[0].Name != "" {
-			fontName = fontFiles[0].Name
+	fontName := ""
+	if len(fontFiles) > 0 {
+		fontName = fontFiles[0].Name
+	}
+
+	// Keep a Font ID in a single scope: skip (or, with --force, update) a font that is
+	// already machine-wide instead of adding a user-scope duplicate.
+	target, targetErr := resolveInstallTarget(fontManager, fontID, fontName, installScope, fontDir, force)
+	if targetErr != nil {
+		if errors.Is(targetErr, errMachineWideNeedsElevation) {
+			targetErr = fmt.Errorf("%s is %w", shared.GetDisplayNameFromFilename(fontName), targetErr)
 		}
+		return buildInstallResult(InstallStatusFailed, "Installation failed", 0, 0, len(fontFiles), nil, []string{targetErr.Error()}, 0), targetErr
+	}
+	if target.skipNote != "" {
+		if onProgress != nil {
+			onProgress(ProgressUpdate{Phase: installStepPrecheck, Kind: ProgressFlag, Done: 1, Total: 1})
+			onProgress(ProgressUpdate{Phase: installStepCompleted})
+		}
+		output.GetDebug().State("Font %s (ID: %s) is %s, skipping download", fontName, fontID, target.skipNote)
+		var details []string
+		for _, fontFile := range fontFiles {
+			details = append(details, fontFile.Variant)
+		}
+		res := buildInstallResult(InstallStatusSkipped, msgAlreadyMachineWide, 0, len(fontFiles), 0, details, nil, 0)
+		res.Note = target.skipNote
+		return res, nil
+	}
+	installScope, fontDir = target.scope, target.fontDir
+
+	if !force && fontID != "" && len(fontFiles) > 0 {
 		alreadyInstalled, checkErr := checkFontsAlreadyInstalled(fontID, fontName, installScope, fontManager)
 		if checkErr != nil {
 			GetLogger().Warn("Failed to check if font is already installed (ID: %s): %v. Proceeding with installation.", fontID, checkErr)
@@ -1248,7 +1275,21 @@ func installFont(
 		message = "Already installed"
 	}
 
+	var notes []string
+	if target.redirected {
+		notes = append(notes, noteForceMachineWide)
+	}
+	if target.replaces != nil {
+		if rmErr := removeUserCopy(ctx, fontManager, target.replaces); rmErr != nil {
+			GetLogger().Warn("Installed %s machine-wide but could not remove the user-scope copy: %v", fontID, rmErr)
+			notes = append(notes, notePromoteUserCopyFail)
+		} else {
+			notes = append(notes, notePromotedUserCopy)
+		}
+	}
+
 	res := buildInstallResult(status, message, installed, skipped, failed, details, instErrs, downloadSize)
+	res.Note = strings.Join(notes, ", ")
 	return res, nil
 }
 

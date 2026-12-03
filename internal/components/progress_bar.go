@@ -27,6 +27,7 @@ type OperationItem struct {
 	ErrorMessage  string   // Brief error message for failed items (shown in error color)
 	Variants      []string // For verbose mode: ["Roboto-Regular.ttf", ...]
 	Scope         string   // For remove command: "user scope"
+	Note          string   // Short detail shown after the status: skip reason or install detail
 }
 
 // ProgressBarModel manages the progress display
@@ -60,6 +61,7 @@ type ItemUpdateMsg struct {
 	Variants     []string
 	Scope        string
 	SourceName   string
+	Note         string // Optional detail: skip reason for skipped items, install detail for completed ones
 }
 
 type ProgressUpdateMsg struct {
@@ -225,6 +227,9 @@ func (m ProgressBarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.SourceName != "" {
 				m.Items[msg.Index].SourceName = msg.SourceName
 			}
+			if msg.Note != "" {
+				m.Items[msg.Index].Note = msg.Note
+			}
 		}
 		return m, nil
 
@@ -377,9 +382,15 @@ func (m ProgressBarModel) itemBlock(item OperationItem) string {
 			}
 		} else {
 			statusText = actionWord
+			if item.Note != "" {
+				statusText = fmt.Sprintf("%s (%s)", actionWord, item.Note)
+			}
 		}
 	case "skipped":
 		statusText = "Skipped... already installed"
+		if item.Note != "" {
+			statusText = "Skipped... " + item.Note
+		}
 	case "failed":
 		if item.ErrorMessage != "" {
 			statusText = ui.ErrorText.Render(item.ErrorMessage)
@@ -666,9 +677,17 @@ func runPlainProgressBar(items []OperationItem, operation func(send func(msg tea
 					fmt.Printf("%s: failed\n", name)
 				}
 			case "completed":
-				fmt.Printf("%s: installed\n", name)
+				if update.Note != "" {
+					fmt.Printf("%s: installed (%s)\n", name, update.Note)
+				} else {
+					fmt.Printf("%s: installed\n", name)
+				}
 			case "skipped":
-				fmt.Printf("%s: skipped\n", name)
+				if update.Note != "" {
+					fmt.Printf("%s: skipped (%s)\n", name, update.Note)
+				} else {
+					fmt.Printf("%s: skipped\n", name)
+				}
 			}
 		}
 	}
