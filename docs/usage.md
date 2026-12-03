@@ -112,7 +112,7 @@ Fonts can also be installed from a local font file, folder, or zip archive (incl
 - **Scope (`--scope`):** By default, fonts are installed for your user only. With `sudo` or from an elevated terminal, FontGet will install fonts system-wide unless you add `--scope user`. Use `--scope machine` to specifically install fonts system-wide (so long as you have the write permissions).
 - **One scope per font:** A font installed machine-wide is already available to every user, so FontGet keeps each Font ID in a single scope:
   - Installing a font to user scope when it is already installed machine-wide is skipped ("already installed machine-wide (all users)").
-  - `--force` updates the machine-wide copy instead, which needs an elevated terminal (administrator on Windows, `sudo` on macOS and Linux). Without one, FontGet says so and prints the command to re-run, for example `sudo fontget add roboto --force`. If `sudo` cannot find `fontget` (it may live in `~/.local/bin` or `~/go/bin`), use `sudo $(which fontget) add roboto --force`.
+  - `--force` updates the machine-wide copy instead, which needs an elevated terminal (administrator on Windows, `sudo` on macOS and Linux). Without one, FontGet says so and prints the command to re-run, for example `sudo fontget add roboto --force`. If `fontget` lives outside the system directories (for example `~/.local/bin` from the shell installer, which `sudo` usually cannot see), the printed command uses its full path instead.
   - Installing to machine scope when FontGet previously installed the same font for your user replaces that user copy, because the machine-wide copy now covers you. If the user copy cannot be removed, the install still succeeds and says so.
 
 ### Examples

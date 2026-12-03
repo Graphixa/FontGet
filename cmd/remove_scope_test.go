@@ -72,11 +72,18 @@ func TestMachineWideRemovalHint(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.goos, func(t *testing.T) {
-			got := machineWideRemovalHint(tc.goos)
+			got := machineWideRemovalHint(tc.goos, "fontget")
 			if !strings.Contains(got, tc.want) || strings.Contains(got, tc.mustNot) || !strings.Contains(got, tc.wantFull) {
 				t.Fatalf("machineWideRemovalHint(%q) = %q", tc.goos, got)
 			}
 		})
+	}
+}
+
+func TestMachineWideRemovalHint_UsesGivenProgram(t *testing.T) {
+	got := machineWideRemovalHint("linux", "/home/josh/.local/bin/fontget")
+	if !strings.Contains(got, "'sudo /home/josh/.local/bin/fontget remove <font>'") {
+		t.Fatalf("hint should use the full program path: %q", got)
 	}
 }
 
