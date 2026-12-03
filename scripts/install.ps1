@@ -60,27 +60,41 @@ if (-not $Version -or $Version -eq "") {
     $Version = "latest"
 }
 
+$Pinned = $true
 if ($Version -eq "latest") {
-    $BaseUrl = "$RepoUrl/releases/latest/download"
+    $Pinned = $false
+    # Resolve the newest release from the /releases/latest redirect. Unlike the GitHub API
+    # this has no anonymous rate limit, which matters on shared CI runners.
+    $Version = $null
+    try {
+        $LatestResponse = Invoke-WebRequest -Uri "$RepoUrl/releases/latest" -Method Head -UseBasicParsing
+        $LatestBase = $LatestResponse.BaseResponse
+        $LatestUrl = $null
+        if ($LatestBase.ResponseUri) {
+            $LatestUrl = $LatestBase.ResponseUri.AbsoluteUri          # Windows PowerShell 5.1
+        } elseif ($LatestBase.RequestMessage) {
+            $LatestUrl = $LatestBase.RequestMessage.RequestUri.AbsoluteUri  # PowerShell 7
+        }
+        if ($LatestUrl -match '/releases/tag/v?([^/?]+)$') {
+            $Version = $Matches[1]
+        }
+    } catch {
+        $Version = $null
+    }
+    if (-not $Version) {
+        Write-Error "Could not determine the latest FontGet version. Check your network connection, or set FONTGET_VERSION (for example `$env:FONTGET_VERSION = '2.2.0')."
+        exit 1
+    }
 } else {
     # Remove 'v' prefix if present
     $Version = $Version -replace '^v', ''
-    $BaseUrl = "$RepoUrl/releases/download/v$Version"
 }
+$BaseUrl = "$RepoUrl/releases/download/v$Version"
 
 $DisplayVersion = $Version
 
 # GoReleaser archive: fontget_<version>_windows_<arch>.zip (see .goreleaser.yaml)
-if ($Version -eq "latest") {
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest"
-    $ArchiveName = ($release.assets | Where-Object { $_.name -match "^fontget_.+_windows_$Arch\.zip$" } | Select-Object -First 1).name
-    if (-not $ArchiveName) {
-        Write-Error "Could not find release archive for windows/$Arch"
-        exit 1
-    }
-} else {
-    $ArchiveName = "fontget_${Version}_windows_${Arch}.zip"
-}
+$ArchiveName = "fontget_${Version}_windows_${Arch}.zip"
 
 $DownloadUrl = "$BaseUrl/$ArchiveName"
 
@@ -189,7 +203,7 @@ try {
     Invoke-WebRequest -Uri $DownloadUrl -OutFile $TempZip -UseBasicParsing
 } catch {
     Write-Error "Failed to download FontGet"
-    if ($Version -ne "latest") {
+    if ($Pinned) {
         Write-Host "Version v$Version may not exist. Check available versions at:" -ForegroundColor Yellow
         Write-Host "$RepoUrl/releases" -ForegroundColor Blue
     }

@@ -6,8 +6,7 @@
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/install.sh | sh
 #   curl -fsSL .../install.sh | sh -s -- --dry-run
-#   curl -fsSL .../install.sh | FONTGET_VERSION=1.0.0 sh
-#   (set variables after the pipe: in "VAR=x curl ... | sh" only curl sees them)
+#   curl -fsSL .../install.sh | FONTGET_VERSION=2.8.2 sh
 #
 # Environment:
 #   FONTGET_VERSION          Version or latest (default: latest)
@@ -93,29 +92,26 @@ case "$ARCH" in
 esac
 
 VERSION="${FONTGET_VERSION:-latest}"
-DISPLAY_VERSION="$VERSION"
-if [ "$VERSION" != "latest" ]; then
-    DISPLAY_VERSION=$(echo "$VERSION" | sed 's/^v//')
-fi
-
+PINNED=true
 if [ "$VERSION" = "latest" ]; then
-    BASE_URL="${REPO_URL}/releases/latest/download"
-else
-    VERSION=$(echo "$VERSION" | sed 's/^v//')
-    BASE_URL="${REPO_URL}/releases/download/v${VERSION}"
-fi
-
-# GoReleaser archives: fontget_<version>_<os>_<arch>.tar.gz (see .goreleaser.yaml)
-if [ "$VERSION" = "latest" ]; then
-    ARCHIVE_NAME=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | \
-        grep -oE "fontget_[^\"[:space:]]+_${OS}_${ARCH}\\.tar\\.gz" | head -n1)
-    if [ -z "$ARCHIVE_NAME" ]; then
-        echo "${RED}Error: Could not find release archive for ${OS}/${ARCH}${NC}" >&2
+    PINNED=false
+    # Resolve the newest release from the /releases/latest redirect. Unlike the GitHub API
+    # this has no anonymous rate limit, which matters on shared CI runners.
+    LATEST_URL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "${REPO_URL}/releases/latest" 2>/dev/null) || LATEST_URL=""
+    VERSION=$(printf '%s' "$LATEST_URL" | sed -n 's|.*/releases/tag/v\{0,1\}\([^/?]*\)$|\1|p')
+    if [ -z "$VERSION" ]; then
+        echo "${RED}Error: Could not determine the latest FontGet version${NC}" >&2
+        echo "${YELLOW}Check your network connection, or set FONTGET_VERSION (for example FONTGET_VERSION=2.2.0).${NC}" >&2
         exit 1
     fi
 else
-    ARCHIVE_NAME="fontget_${VERSION}_${OS}_${ARCH}.tar.gz"
+    VERSION=$(echo "$VERSION" | sed 's/^v//')
 fi
+DISPLAY_VERSION="$VERSION"
+BASE_URL="${REPO_URL}/releases/download/v${VERSION}"
+
+# GoReleaser archives: fontget_<version>_<os>_<arch>.tar.gz (see .goreleaser.yaml)
+ARCHIVE_NAME="fontget_${VERSION}_${OS}_${ARCH}.tar.gz"
 
 DOWNLOAD_URL="${BASE_URL}/${ARCHIVE_NAME}"
 CHECKSUMS_URL="${BASE_URL}/checksums.txt"
@@ -203,7 +199,7 @@ LOCAL_BIN="${EXTRACT_DIR}/fontget"
 echo "${BLUE}Downloading FontGet...${NC}"
 if ! curl -fsSL "$DOWNLOAD_URL" -o "$LOCAL_ARCHIVE"; then
     echo "${RED}Error: Failed to download FontGet${NC}" >&2
-    if [ "${DISPLAY_VERSION}" != "latest" ]; then
+    if [ "$PINNED" = true ]; then
         echo "${YELLOW}Version v${DISPLAY_VERSION} may not exist. Check available versions at:${NC}"
         echo "${BLUE}${REPO_URL}/releases${NC}"
     fi
