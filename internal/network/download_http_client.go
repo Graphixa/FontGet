@@ -1,6 +1,7 @@
 package network
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
@@ -88,6 +89,32 @@ func ShouldRetryGoDownloadStatus(code int) bool {
 	default:
 		return false
 	}
+}
+
+// SleepCtx waits for d or until ctx is done, whichever comes first. A nil ctx uses Background.
+func SleepCtx(ctx context.Context, d time.Duration) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// IsZipMagic reports whether b starts with a ZIP local/EOCD/span signature.
+func IsZipMagic(b []byte) bool {
+	if len(b) < 4 {
+		return false
+	}
+	return b[0] == 'P' && b[1] == 'K' && ((b[2] == 3 && b[3] == 4) || (b[2] == 5 && b[3] == 6) || (b[2] == 7 && b[3] == 8))
 }
 
 // FormatHTTPHeadersForDebug returns a compact, stable header dump for debug logs.

@@ -25,8 +25,8 @@ func TestClassifyHTTPStatus(t *testing.T) {
 		{401, false, ActionAdvanceCandidate},
 		{500, false, ActionRetrySame},
 		{502, false, ActionRetrySame},
-		{202, true, ActionExternalFallback},
-		{403, true, ActionExternalFallback},
+		{202, true, ActionAdvanceCandidate},
+		{403, true, ActionAdvanceCandidate},
 	}
 	for _, tc := range cases {
 		if got := ClassifyHTTPStatus(tc.code, tc.bot); got != tc.want {

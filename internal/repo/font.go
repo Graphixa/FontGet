@@ -84,23 +84,6 @@ func acquireDownloadHostSlot(ctx context.Context, host string) (func(), error) {
 	}
 }
 
-func fallbackHeadersFromRequest(req *http.Request) map[string]string {
-	if req == nil {
-		return nil
-	}
-	fb := map[string]string{"Accept": req.Header.Get("Accept")}
-	if ae := req.Header.Get("Accept-Encoding"); ae != "" {
-		fb["Accept-Encoding"] = ae
-	}
-	if ref := req.Header.Get("Referer"); ref != "" {
-		fb["Referer"] = ref
-	}
-	if al := req.Header.Get("Accept-Language"); al != "" {
-		fb["Accept-Language"] = al
-	}
-	return fb
-}
-
 // Font represents a font file from the Google Fonts repository
 type FontFile struct {
 	Name        string
@@ -143,7 +126,7 @@ type DownloadFontOptions struct {
 	// archive selectors when FontFile.Name alone is insufficient.
 	ArchiveFontID string
 
-	// Context cancels host-slot waits, HTTP requests, retry backoff and external tools.
+	// Context cancels host-slot waits, HTTP requests and retry backoff.
 	Context context.Context
 }
 
@@ -209,7 +192,6 @@ func DownloadFont(font *FontFile, targetDir string, opts *DownloadFontOptions) (
 	appConfig := config.GetUserPreferences()
 	downloadTimeout := config.ParseDuration(appConfig.Network.DownloadTimeout, 30*time.Second)
 	requestTimeout := config.ParseDuration(appConfig.Network.RequestTimeout, 10*time.Second)
-	fallbackEnabled := appConfig.Network.EnableExternalDownloadFallback
 
 	host := ""
 	path := ""
@@ -227,100 +209,35 @@ func DownloadFont(font *FontFile, targetDir string, opts *DownloadFontOptions) (
 	} else {
 		req.Header.Set("User-Agent", resolveDownloadUserAgent())
 	}
-	fastHeaderTimeout := requestTimeout
-	if fallbackEnabled && strings.Contains(host, "fontsquirrel.com") {
-		if fastHeaderTimeout <= 0 || fastHeaderTimeout > 3*time.Second {
-			fastHeaderTimeout = 3 * time.Second
-		}
-	}
-
 	releaseHost, err := acquireDownloadHostSlot(ctx, host)
 	if err != nil {
 		return "", err
 	}
 	defer releaseHost()
 
-	fbOpts := network.DownloadFallbackOptions{
-		UserAgent: req.Header.Get("User-Agent"),
-		Headers:   fallbackHeadersFromRequest(req),
-		Context:   ctx,
-		Exec: network.ExecOptions{
-			InactivityTimeout: downloadTimeout,
-		},
-	}
-	if downloadTimeout < network.DefaultExternalInactivityTimeout {
-		fbOpts.Exec.InactivityTimeout = network.DefaultExternalInactivityTimeout
-	}
-
-	completeExternal := func(rep *network.DownloadFallbackReport) (string, error) {
-		if rep != nil {
-			for _, step := range rep.Steps {
-				dbg("DownloadFont fallback step: tool=%s path=%s result=%s detail=%q", step.Tool, step.Path, step.Result, step.Detail)
-			}
-		}
-		if err := completeDownloadedFile(targetPath, font.SHA); err != nil {
-			return "", err
-		}
-		toolName, toolPath := rep.UsedTool()
-		dbg("DownloadFont: %s -> %s (via %s)", font.DownloadURL, targetPath, toolName)
-		logging.GetLogger().Info("External download succeeded using %s (%s)", toolName, toolPath)
-		dbgFileSize(targetPath)
-		return targetPath, nil
-	}
-
-	resp, err := doDownloadRequestWithHeaderTimeout(req, fastHeaderTimeout, 15*time.Second, start, dbg)
+	resp, err := doDownloadRequestWithHeaderTimeout(req, requestTimeout, 15*time.Second, start, dbg)
 	if err != nil {
 		action := network.ClassifyDownloadError(err)
 		if action == network.ActionFailPackage || action == network.ActionFailLocal {
 			return "", err
-		}
-		if fallbackEnabled && action == network.ActionExternalFallback {
-			dbg("DownloadFont: standard request failed: %v", err)
-			rep, fbErr := network.DownloadWithFallbacks(font.DownloadURL, targetPath, fbOpts)
-			if fbErr == nil {
-				return completeExternal(rep)
-			}
-			if network.ClassifyDownloadError(fbErr) != network.ActionExternalFallback {
-				return "", fbErr
-			}
 		}
 		return "", fmt.Errorf("failed to download font: %w", err)
 	}
 
 	action := network.ClassifyHTTPStatus(resp.StatusCode, network.IsBotChallenge(resp))
 	if action != network.ActionSuccess {
+		botChallenge := network.IsBotChallenge(resp)
 		retryAfter, _ := network.ParseRetryAfter(resp.Header, time.Now())
 		network.DrainAndCloseBody(resp.Body)
 		switch action {
 		case network.ActionAdvanceCandidate:
+			if botChallenge {
+				return "", fmt.Errorf("HTTP %d (blocked by upstream challenge): %s", resp.StatusCode, network.RedactDownloadURL(font.DownloadURL))
+			}
 			return "", network.NewHTTPStatusError(resp.StatusCode, font.DownloadURL, retryAfter)
 		case network.ActionRateLimit:
 			if !network.RetryAfterWithinBudget(retryAfter) {
 				return "", fmt.Errorf("%w: Retry-After %s exceeds wait budget", network.ErrRateLimited, retryAfter)
-			}
-			return "", network.NewHTTPStatusError(resp.StatusCode, font.DownloadURL, retryAfter)
-		case network.ActionExternalFallback:
-			if !fallbackEnabled {
-				logging.GetLogger().Info("External download fallback disabled (Network.EnableExternalDownloadFallback=false); not retrying with external tools")
-				output.GetVerbose().Warning("Upstream returned HTTP %d (bot/WAF challenge). External download fallback is disabled in config.", resp.StatusCode)
-				return "", fmt.Errorf("HTTP %d (blocked by upstream challenge). Enable Network.EnableExternalDownloadFallback in config.yaml or retry later: %s", resp.StatusCode, network.RedactDownloadURL(font.DownloadURL))
-			}
-			output.GetVerbose().Info("Upstream returned HTTP %d (bot/WAF challenge). Retrying with external download tools if available.", resp.StatusCode)
-			rep, fbErr := network.DownloadWithFallbacks(font.DownloadURL, targetPath, fbOpts)
-			if fbErr == nil {
-				return completeExternal(rep)
-			}
-			logging.GetLogger().Error("External download fallback failed for %s: %v", font.DownloadURL, fbErr)
-			return "", fmt.Errorf("HTTP %d (blocked by upstream challenge): %s", resp.StatusCode, network.RedactDownloadURL(font.DownloadURL))
-		case network.ActionRetrySame:
-			if fallbackEnabled {
-				fbOnce := fbOpts
-				fbOnce.MaxAttempts = 1
-				dbg("DownloadFont: HTTP %d after native retries, trying external tools once", resp.StatusCode)
-				rep, fbErr := network.DownloadWithFallbacks(font.DownloadURL, targetPath, fbOnce)
-				if fbErr == nil {
-					return completeExternal(rep)
-				}
 			}
 			return "", network.NewHTTPStatusError(resp.StatusCode, font.DownloadURL, retryAfter)
 		default:
@@ -598,10 +515,6 @@ func DownloadAndExtractFont(font *FontFile, targetDir string, opts *DownloadFont
 		switch action {
 		case network.ActionFailPackage, network.ActionFailLocal, network.ActionRateLimit:
 			return nil, err
-		case network.ActionAdvanceCandidate, network.ActionRetrySame, network.ActionExternalFallback:
-			if i+1 < len(candidates) {
-				output.GetDebug().State("DownloadAndExtractFont: trying next format candidate")
-			}
 		default:
 			if i+1 < len(candidates) {
 				output.GetDebug().State("DownloadAndExtractFont: trying next format candidate")

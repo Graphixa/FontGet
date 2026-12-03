@@ -8,11 +8,10 @@
 
 **What you can try:**
 
-- Run with **`--verbose`** or **`--debug`** to see whether the standard downloader or an external tool ran, and to see the full HTTP status message that was returned.
+- Run with **`--verbose`** or **`--debug`** to see the full HTTP status message that was returned and which candidate was tried.
 - In **`~/.fontget/config.yaml`**, adjust **`Network.DownloadUserAgent`** if a host is picky about User-Agents (defaults match `internal/config/default_config.yaml`; override as needed).
 - FontGet’s standard downloader follows redirects and stores cookies for the request (closer to how browsers behave on some CDNs).
 - FontGet **serializes downloads per host** by default to avoid looking like parallel “bot” traffic.
-- Keep **`Network.EnableExternalDownloadFallback: true`** if you want FontGet to try **`curl` / `wget` / PowerShell`** when the plain HTTP path fails. FontGet only runs what is installed.
 - **Retry later** or try another network — blocking rules can change by IP and time.
 - See if the font is available from another source: `fontget search <font-name>`. 
     - Alternatively host the font files yourself (if licensing allows this) and setup your own custom hosted source, see [Custom sources](custom-sources.md).

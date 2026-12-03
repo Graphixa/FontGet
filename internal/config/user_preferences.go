@@ -54,10 +54,9 @@ type LoggingSection struct {
 
 // NetworkSection represents network configuration
 type NetworkSection struct {
-	RequestTimeout                 string `yaml:"RequestTimeout"`                 // Quick HTTP requests and checks (e.g., "10s")
-	DownloadTimeout                string `yaml:"DownloadTimeout"`                // Download timeout: max time without data transfer (stall detection) (e.g., "30s")
-	EnableExternalDownloadFallback bool   `yaml:"EnableExternalDownloadFallback"` // Allow optional external-tool fallbacks (curl/wget/PowerShell) on bot/WAF challenge responses
-	DownloadUserAgent              string `yaml:"DownloadUserAgent"`              // User-Agent for HTTP font downloads (and external fallback tools)
+	RequestTimeout    string `yaml:"RequestTimeout"`    // Quick HTTP requests and checks (e.g., "10s")
+	DownloadTimeout   string `yaml:"DownloadTimeout"`   // Download timeout: max time without data transfer (stall detection) (e.g., "30s")
+	DownloadUserAgent string `yaml:"DownloadUserAgent"` // User-Agent for HTTP font downloads
 }
 
 // SearchSection represents search configuration
@@ -138,7 +137,7 @@ func defaultUserPreferencesFallback() *AppConfig {
 		Configuration: ConfigurationSection{DefaultEditor: ""},
 		Logging:       LoggingSection{LogPath: "$home/.fontget/logs/fontget.log", MaxLogSize: "10MB", MaxLogFiles: 5},
 		// DownloadUserAgent must match embedded default_config.yaml Network.DownloadUserAgent.
-		Network: NetworkSection{RequestTimeout: "10s", DownloadTimeout: "30s", EnableExternalDownloadFallback: true, DownloadUserAgent: "Mozilla/5.0 (compatible; FontGet/1.0; +https://github.com/Graphixa/FontGet)"},
+		Network: NetworkSection{RequestTimeout: "10s", DownloadTimeout: "30s", DownloadUserAgent: "Mozilla/5.0 (compatible; FontGet/1.0; +https://github.com/Graphixa/FontGet)"},
 		Search:  SearchSection{ResultLimit: 0, EnablePopularitySort: true},
 		Update:  UpdateSection{CheckForUpdates: true, UpdateCheckInterval: 24, LastUpdateCheck: "", NextUpdateCheck: ""},
 		Theme:   ThemeSection{Name: "catppuccin", Use256ColorSpace: false},
@@ -964,10 +963,9 @@ func ValidateUserPreferences(config *AppConfig) error {
 			"MaxLogFiles": config.Logging.MaxLogFiles,
 		},
 		"Network": map[string]interface{}{
-			"RequestTimeout":                 config.Network.RequestTimeout,
-			"DownloadTimeout":                config.Network.DownloadTimeout,
-			"EnableExternalDownloadFallback": config.Network.EnableExternalDownloadFallback,
-			"DownloadUserAgent":              config.Network.DownloadUserAgent,
+			"RequestTimeout":    config.Network.RequestTimeout,
+			"DownloadTimeout":   config.Network.DownloadTimeout,
+			"DownloadUserAgent": config.Network.DownloadUserAgent,
 		},
 		"Search": map[string]interface{}{
 			"ResultLimit":          config.Search.ResultLimit,

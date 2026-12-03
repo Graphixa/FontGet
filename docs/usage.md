@@ -319,7 +319,7 @@ fontget config set search.resultlimit 50
 - `config validate`: checks config integrity. If it fails, edit with `fontget config edit` or reset with `fontget config reset`.
 - `config reset`: replaces the config with defaults while preserving log files.
 - `config set`: uses dotted keys (`section.field`); run `fontget config set --help` for the settable key list.
-- **Network** (in `~/.fontget/config.yaml`): `RequestTimeout` and `DownloadTimeout` control HTTP and stall-based download behavior. `EnableExternalDownloadFallback` (default `true`) allows optional use of system tools (`curl`, `wget`, or PowerShell) when an upstream responds with a bot/WAF challenge instead of the file; set to `false` if you must avoid invoking external programs. `DownloadUserAgent` sets the `User-Agent` for downloads (same string is passed through external fallbacks when those run). With `--verbose`, successful retries report which external tool completed the download; with `--debug`, each candidate tool (skipped, failed, or ok) is listed in order.
+- **Network** (in `~/.fontget/config.yaml`): `RequestTimeout` and `DownloadTimeout` control HTTP and stall-based download behavior. `DownloadUserAgent` sets the `User-Agent` for downloads. FontGet does not run external download tools (`curl`, `wget`, PowerShell); a bot/WAF challenge makes that font candidate fail and FontGet moves to the next candidate if one exists.
 
 ## Theme
 

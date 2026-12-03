@@ -45,7 +45,7 @@ func TestDownloadAndExtractFont_Skip404ThenSucceed(t *testing.T) {
 		t.Fatalf("paths=%v", paths)
 	}
 	if missingHits != 1 {
-		t.Fatalf("404 URL hit %d times; must not retry with external tools", missingHits)
+		t.Fatalf("404 URL hit %d times; must not retry", missingHits)
 	}
 }
 

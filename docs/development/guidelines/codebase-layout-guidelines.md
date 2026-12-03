@@ -319,7 +319,7 @@ func FormatFileSize(bytes int64) string {
 
 ### `internal/network/` - HTTP downloads
 
-**Purpose**: Shared HTTP client behavior, download fallbacks, and related helpers used by `internal/repo` (not CLI-facing)
+**Purpose**: Shared HTTP client behavior, download classification, and related helpers used by `internal/repo` (not CLI-facing)
 
 **Guidelines**:
 - ✅ Transport-level concerns (timeouts, headers, bot/WAF handling patterns)

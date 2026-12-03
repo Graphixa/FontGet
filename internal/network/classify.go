@@ -36,14 +36,12 @@ type DownloadAction int
 const (
 	// ActionSuccess means the payload is ready for completion/validation.
 	ActionSuccess DownloadAction = iota
-	// ActionAdvanceCandidate means this URL is gone; try the next candidate, no external tools.
+	// ActionAdvanceCandidate means this URL is unusable; try the next candidate.
 	ActionAdvanceCandidate
 	// ActionRetrySame means retry the same URL with the same transport (bounded).
 	ActionRetrySame
-	// ActionRateLimit means wait (if within budget) or fail as rate-limited; do not change tools.
+	// ActionRateLimit means wait (if within budget) or fail as rate-limited.
 	ActionRateLimit
-	// ActionExternalFallback means a recognised challenge and external tools are allowed.
-	ActionExternalFallback
 	// ActionFailPackage means stop the package (checksum, cancel, unassociated digest).
 	ActionFailPackage
 	// ActionFailLocal means a local I/O/permission error; switching transports cannot repair it.
@@ -78,10 +76,11 @@ func (e *HTTPStatusError) Unwrap() error {
 	}
 }
 
-// ClassifyHTTPStatus decides the next download action for a native or external HTTP status.
+// ClassifyHTTPStatus decides the next download action for an HTTP status.
+// A bot/WAF challenge is treated as a dead candidate: retrying the same URL will not get past it.
 func ClassifyHTTPStatus(statusCode int, botChallenge bool) DownloadAction {
 	if botChallenge {
-		return ActionExternalFallback
+		return ActionAdvanceCandidate
 	}
 	switch statusCode {
 	case http.StatusOK:
@@ -124,7 +123,8 @@ func ClassifyDownloadError(err error) DownloadAction {
 	if errors.As(err, &httpErr) && httpErr != nil {
 		return ClassifyHTTPStatus(httpErr.StatusCode, false)
 	}
-	return ActionExternalFallback
+	// Unknown transport failure: this candidate is unusable, try the next one.
+	return ActionAdvanceCandidate
 }
 
 func isCancelErr(err error) bool {

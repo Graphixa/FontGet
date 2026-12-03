@@ -68,7 +68,7 @@ go run github.com/securego/gosec/v2/cmd/gosec@latest ./...
 
 Treat that output as **informational triage**, not as the same bar as CI.
 
-**Subprocess and archive handling (invariants):** FontGet invokes external programs only with **`exec.Command` (or `CommandContext`) and discrete arguments**—not through a shell—so URLs and paths are passed as argv elements (e.g. download fallbacks in `internal/network/download_fallbacks.go`, platform helpers in `internal/platform/platform.go`). User-supplied strings must not be concatenated into a single shell command line. Archive extraction uses pure-Go ZIP / TAR.XZ / TAR.GZ readers only (no external archiver) and applies **path safety** (e.g. `safeArchiveRelPath`, symlink skipping where applicable in `internal/repo/archive.go`) so extracted files stay under the intended destination tree; keep those checks when changing extraction code.
+**Subprocess and archive handling (invariants):** FontGet invokes external programs only with **`exec.Command` (or `CommandContext`) and discrete arguments**—not through a shell—so URLs and paths are passed as argv elements (e.g. platform helpers in `internal/platform/platform.go`). User-supplied strings must not be concatenated into a single shell command line. Archive extraction uses pure-Go ZIP / TAR.XZ / TAR.GZ readers only (no external archiver) and applies **path safety** (e.g. `safeArchiveRelPath`, symlink skipping where applicable in `internal/repo/archive.go`) so extracted files stay under the intended destination tree; keep those checks when changing extraction code.
 
 ---
 
@@ -687,13 +687,12 @@ Treat that output as **informational triage**, not as the same bar as CI.
 **Status**: ✅ Active - Core repository system
 
 ### `internal/network/`
-**Purpose**: HTTP download clients, fallback runners, and process/stall helpers used by repository downloads
+**Purpose**: HTTP download clients and stall detection used by repository downloads
 **Files**:
-- `download_http_client.go`: Shared HTTP transports/clients for downloads
-- `download_fallbacks.go`: curl/wget/PowerShell fallback download runners (argv-only `exec.Command`)
+- `download_http_client.go`: Shared HTTP transports/clients for downloads, plus `SleepCtx` and `IsZipMagic`
 - `bot_challenge.go`: Detect WAF/bot-challenge HTTP responses
 - `classify.go`: Download retry/action classification sentinels
-- `exec.go`: Cancellable external process exec with stall detection
+- `stall_detector.go`: Reader wrapper that cancels a download when data stops flowing
 - `exec_unix.go` / `exec_windows.go`: Platform process terminate/kill
 - `stall_detector.go`: `StallDetectingReader` inactivity watchdog
 
