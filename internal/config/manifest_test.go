@@ -30,12 +30,12 @@ func TestIsBuiltInSource(t *testing.T) {
 }
 
 func TestBuiltInSourceNames(t *testing.T) {
-	if len(BuiltInSourceNames) != 6 {
-		t.Errorf("BuiltInSourceNames should have 6 entries, got %d", len(BuiltInSourceNames))
+	if len(builtInSourceNames) != 6 {
+		t.Errorf("builtInSourceNames should have 6 entries, got %d", len(builtInSourceNames))
 	}
-	for _, n := range BuiltInSourceNames {
+	for n := range builtInSourceNames {
 		if !IsBuiltInSource(n) {
-			t.Errorf("BuiltInSourceNames entry %q should be recognized by IsBuiltInSource", n)
+			t.Errorf("builtInSourceNames entry %q should be recognized by IsBuiltInSource", n)
 		}
 	}
 }

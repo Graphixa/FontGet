@@ -30,8 +30,8 @@ const (
 
 // DefaultSources returns the default source configuration.
 // This is the single source of truth for default source settings.
-// When adding a built-in source here, also update config.BuiltInSourceNames,
-// cmd/import BuiltInSources, internal/repo sourcePriority, and related tests.
+// This is the only list of built-in sources. Config, cmd/import and internal/repo derive
+// their built-in names and priorities from it, so adding a source here is the only edit needed.
 func DefaultSources() map[string]SourceInfo {
 	return map[string]SourceInfo{
 		"Google Fonts": {

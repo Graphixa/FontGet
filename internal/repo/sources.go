@@ -61,17 +61,15 @@ func DefaultSearchConfig() SearchConfig {
 	}
 }
 
-// Source priority order for consistent sorting across all commands
-// Lower numbers = higher priority
-var sourcePriority = map[string]int{
-	"Google Fonts":                1,
-	"Nerd Fonts":                  2,
-	"The League of Moveable Type": 3,
-	"Fontshare":                   4,
-	"Fontsource":                  5,
-	"Font Squirrel":               6,
-	// Custom sources will have priority 999 (default)
-}
+// Source priority order for consistent sorting across all commands, derived from
+// sources.DefaultSources. Lower numbers = higher priority.
+var sourcePriority = func() map[string]int {
+	priorities := make(map[string]int)
+	for name, info := range sources.DefaultSources() {
+		priorities[name] = info.Priority
+	}
+	return priorities
+}()
 
 // getSourcePriority returns the priority for a given source name
 // Lower numbers = higher priority (Google Fonts = 1, custom sources = 999)

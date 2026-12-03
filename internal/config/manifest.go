@@ -330,16 +330,14 @@ func GetSourceByName(manifest *Manifest, name string) (*SourceConfig, bool) {
 	return &source, true
 }
 
-// BuiltInSourceNames is the list of source names that are built-in and cannot be removed or have their URL/prefix/priority modified via CLI.
-// Order matches default priority (highest first).
-var BuiltInSourceNames = []string{
-	"Google Fonts",
-	"Nerd Fonts",
-	"The League of Moveable Type",
-	"Fontshare",
-	"Fontsource",
-	"Font Squirrel",
-}
+// builtInSourceNames is the set of built-in source names, derived from sources.DefaultSources.
+var builtInSourceNames = func() map[string]bool {
+	names := make(map[string]bool)
+	for name := range sources.DefaultSources() {
+		names[name] = true
+	}
+	return names
+}()
 
 // mergeBuiltInSourcesFromDefaults inserts any missing built-in source rows from the current defaults
 // and refreshes URL/filename/prefix/priority for existing built-ins (Enabled is preserved).
@@ -376,12 +374,7 @@ func mergeBuiltInSourcesFromDefaults(m *Manifest) (bool, error) {
 
 // IsBuiltInSource returns true if name is a built-in source. Built-in sources cannot be removed or modified (except enabled/disabled) via sources remove/set.
 func IsBuiltInSource(name string) bool {
-	for _, n := range BuiltInSourceNames {
-		if n == name {
-			return true
-		}
-	}
-	return false
+	return builtInSourceNames[name]
 }
 
 // GetDefaultManifest returns a default manifest with built-in sources

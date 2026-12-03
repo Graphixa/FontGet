@@ -79,16 +79,6 @@ func loadAndValidateManifest(manifestFile string) (*ExportManifest, error) {
 	return &exportManifest, nil
 }
 
-// BuiltInSources is a map of built-in font sources that are always available
-var BuiltInSources = map[string]bool{
-	"Google Fonts":                true,
-	"Nerd Fonts":                  true,
-	"The League of Moveable Type": true,
-	"Fontshare":                   true,
-	"Fontsource":                  true,
-	"Font Squirrel":               true,
-}
-
 // fontCollectionResult contains the results of collecting fonts from a manifest
 type fontCollectionResult struct {
 	fontsToInstall      []FontToInstall
@@ -356,7 +346,7 @@ func showImportWarnings(disabledSourceFonts, missingSourceFonts map[string][]str
 		for _, fontName := range fontNames {
 			fmt.Printf("  - %s\n", fontName)
 		}
-		if BuiltInSources[sourceName] {
+		if config.IsBuiltInSource(sourceName) {
 			fmt.Printf("%s\n", ui.Text.Render("Run 'fontget sources update' to refresh sources, or enable this source via 'fontget sources manage'."))
 		} else {
 			fmt.Printf("%s\n", ui.Text.Render("Add this source via 'fontget sources manage' to import these fonts."))
