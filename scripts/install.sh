@@ -6,7 +6,8 @@
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/install.sh | sh
 #   curl -fsSL .../install.sh | sh -s -- --dry-run
-#   FONTGET_VERSION=1.0.0 curl -fsSL .../install.sh | sh
+#   curl -fsSL .../install.sh | FONTGET_VERSION=1.0.0 sh
+#   (set variables after the pipe: in "VAR=x curl ... | sh" only curl sees them)
 #
 # Environment:
 #   FONTGET_VERSION          Version or latest (default: latest)

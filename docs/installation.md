@@ -41,7 +41,17 @@ Install a specific version by setting the `FONTGET_VERSION` environment variable
 ### Shell (Mac, Linux)
 
 ```sh
-FONTGET_VERSION=2.2.0 curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/install.sh | FONTGET_VERSION=2.2.0 sh
+```
+
+> [!IMPORTANT]
+> Put environment variables **after** the pipe, on the `sh` side. In `VAR=x curl ... | sh` the variable is only set for `curl`, so the installer never sees it and installs the latest version.
+
+The same rule applies to the other installer variables:
+
+```sh
+# Custom install directory, no prompts
+curl -fsSL https://raw.githubusercontent.com/Graphixa/FontGet/main/scripts/install.sh | FONTGET_INSTALL_DIR=/usr/local/bin FONTGET_NONINTERACTIVE=1 sh
 ```
 
 ### PowerShell (Windows)
