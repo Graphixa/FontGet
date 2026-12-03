@@ -164,17 +164,3 @@ func (e *StallError) Error() string {
 		e.InactivityDuration.Round(time.Second),
 		e.Timeout.Round(time.Second))
 }
-
-// WrapReaderWithStallDetection wraps an io.Reader with stall detection using config values.
-// This is a convenience function that reads timeout values from config.
-//
-// Parameters:
-//   - reader: The io.Reader to wrap
-//   - inactivityTimeout: Maximum time without data transfer (from config, e.g., DownloadTimeout)
-//   - overallTimeout: Maximum total time for the operation (0 to disable, or very long like 30m as safety net)
-//
-// Returns a StallDetectingReader that will cancel if inactivity timeout is exceeded.
-// If overallTimeout > 0, it also cancels if total time exceeds it (safety net only).
-func WrapReaderWithStallDetection(reader io.Reader, inactivityTimeout, overallTimeout time.Duration) *StallDetectingReader {
-	return NewStallDetectingReader(reader, inactivityTimeout, overallTimeout)
-}

@@ -210,7 +210,7 @@ func loadSourceDataWithCache(url string, sourceName string, progress ProgressCal
 	// Wrap response body with stall detection
 	// No overall timeout (0) - downloads can take as long as needed if there's activity
 	// Only timeout if no activity for downloadTimeout duration
-	stallReader := network.WrapReaderWithStallDetection(resp.Body, downloadTimeout, 0)
+	stallReader := network.NewStallDetectingReader(resp.Body, downloadTimeout, 0)
 	defer stallReader.Close()
 
 	body, err := io.ReadAll(stallReader)

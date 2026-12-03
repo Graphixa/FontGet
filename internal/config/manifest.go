@@ -287,7 +287,7 @@ func downloadFile(url, filepath string) error {
 	}
 	defer out.Close()
 
-	stallReader := network.WrapReaderWithStallDetection(resp.Body, downloadTimeout, 0)
+	stallReader := network.NewStallDetectingReader(resp.Body, downloadTimeout, 0)
 	defer stallReader.Close()
 
 	_, err = io.Copy(out, stallReader)

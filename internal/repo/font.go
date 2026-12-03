@@ -278,7 +278,7 @@ func DownloadFont(font *FontFile, targetDir string, opts *DownloadFontOptions) (
 		}
 	}
 
-	stallReader := network.WrapReaderWithStallDetection(resp.Body, downloadTimeout, 0)
+	stallReader := network.NewStallDetectingReader(resp.Body, downloadTimeout, 0)
 	defer stallReader.Close()
 
 	totalBytes := resp.ContentLength
