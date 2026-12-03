@@ -2,6 +2,8 @@ package update
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -111,8 +113,9 @@ func applyVersion(client *releaseClient, releaseVersion string) error {
 	if err != nil {
 		return mapLibraryError(fmt.Errorf("failed to download %s: %w", archiveName, err))
 	}
-	if err := verifySHA256(archiveBytes, expected); err != nil {
-		return mapLibraryError(err)
+	sum := sha256.Sum256(archiveBytes)
+	if got := hex.EncodeToString(sum[:]); !strings.EqualFold(got, expected) {
+		return mapLibraryError(fmt.Errorf("checksum verification failed: expected %s, got %s", strings.ToLower(expected), got))
 	}
 
 	binary, err := extractBinary(archiveBytes, archiveName)

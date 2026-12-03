@@ -1,7 +1,6 @@
 package update
 
 import (
-	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -50,13 +49,4 @@ func checksumForFile(content []byte, filename string) (string, error) {
 		return "", fmt.Errorf("checksums.txt does not contain a SHA256 entry for %s", filename)
 	}
 	return sum, nil
-}
-
-func verifySHA256(data []byte, expectedHex string) error {
-	sum := sha256.Sum256(data)
-	got := hex.EncodeToString(sum[:])
-	if !strings.EqualFold(got, expectedHex) {
-		return fmt.Errorf("checksum verification failed: expected %s, got %s", strings.ToLower(expectedHex), got)
-	}
-	return nil
 }

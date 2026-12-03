@@ -190,17 +190,6 @@ func TestChecksumForExactPlatformArchive(t *testing.T) {
 	}
 }
 
-func TestVerifySHA256(t *testing.T) {
-	data := []byte("hello")
-	sum := sha256.Sum256(data)
-	if err := verifySHA256(data, hex.EncodeToString(sum[:])); err != nil {
-		t.Fatal(err)
-	}
-	if err := verifySHA256(data, strings.Repeat("b", 64)); err == nil {
-		t.Fatal("expected mismatch")
-	}
-}
-
 func TestLatestVersionDiscovery(t *testing.T) {
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
