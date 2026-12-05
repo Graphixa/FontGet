@@ -24,6 +24,7 @@ jobs:
     name: Build and Push Chocolatey
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: windows-latest
+    timeout-minutes: 20
     permissions:
       contents: read
 

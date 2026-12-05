@@ -12,6 +12,7 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
 
@@ -36,7 +37,7 @@ jobs:
           echo "$RUNNER_TEMP/tools-bin" >> "$GITHUB_PATH"
 
       - name: Run tests
-        run: go test ./...
+        run: go test -timeout 8m ./...
 
       - name: Validate GoReleaser config
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
