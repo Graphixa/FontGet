@@ -20,10 +20,21 @@ updates:
         patterns: ["*"]
 
   # Analysis tools (staticcheck, gosec, govulncheck, go-winres), isolated from the app's go.mod.
+  # Go records tool modules as indirect, and Dependabot version updates skip those
+  # unless each module is named here. https://github.com/dependabot/dependabot-core/issues/12050
   - package-ecosystem: gomod
     directory: "/tools"
     schedule:
       interval: weekly
+    allow:
+      - dependency-name: "github.com/securego/gosec/v2"
+        dependency-type: "all"
+      - dependency-name: "github.com/tc-hib/go-winres"
+        dependency-type: "all"
+      - dependency-name: "golang.org/x/vuln"
+        dependency-type: "all"
+      - dependency-name: "honnef.co/go/tools"
+        dependency-type: "all"
     groups:
       go-tools:
         patterns: ["*"]
