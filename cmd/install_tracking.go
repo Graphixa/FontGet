@@ -171,7 +171,7 @@ func persistRemoveState(fontID, scope, fontDir string, stillPresent []string, re
 	stillPresent = dedupeBasenameList(stillPresent)
 	remaining = dedupeBasenameList(remaining)
 	if len(stillPresent) == 0 && len(remaining) == 0 {
-		return installations.RemoveInstallation(fontID)
+		return installations.RemoveInstallation(fontID, scope)
 	}
 	var files []installations.InstalledFontFile
 	for _, base := range stillPresent {
@@ -187,7 +187,7 @@ func persistRemoveState(fontID, scope, fontDir string, stillPresent []string, re
 	catalogName := ""
 	installSrc := ""
 	fontGetVer := version.GetVersion()
-	if reg, err := installations.Load(); err == nil {
+	if reg, err := installations.LoadScope(scope); err == nil {
 		if inst := reg.FindByFontID(fontID); inst != nil {
 			catalogName = inst.CatalogName
 			installSrc = inst.InstallationSource

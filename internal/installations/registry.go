@@ -4,7 +4,9 @@ package installations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,10 +14,13 @@ import (
 	"sync"
 	"time"
 
-	"fontget/internal/config"
+	"fontget/internal/logging"
+	"fontget/internal/network"
+	"fontget/internal/paths"
 )
 
-// FileName is the install registry basename under GetAppConfigDir (distinct from manifest.json).
+// FileName is the install registry basename, in ~/.fontget (user scope) and the machine
+// directory (machine scope).
 const FileName = "installation_registry.json"
 
 var mu sync.Mutex
@@ -66,13 +71,13 @@ const (
 
 // Installation is one catalog install record (map key: lowercase Font ID).
 type Installation struct {
-	FontID               string        `json:"font_id"`
-	CatalogName          string        `json:"catalog_name,omitempty"`
-	InstallationSource   string        `json:"installation_source,omitempty"` // manifest Sources map key
-	Scope                string        `json:"scope"`
-	InstalledAt          time.Time     `json:"installed_at"`
-	FontGetVersion       string        `json:"fontget_version,omitempty"`
-	Families             []FamilyGroup `json:"families"`
+	FontID             string        `json:"font_id"`
+	CatalogName        string        `json:"catalog_name,omitempty"`
+	InstallationSource string        `json:"installation_source,omitempty"` // manifest Sources map key
+	Scope              string        `json:"scope"`
+	InstalledAt        time.Time     `json:"installed_at"`
+	FontGetVersion     string        `json:"fontget_version,omitempty"`
+	Families           []FamilyGroup `json:"families"`
 	// Status is empty when complete; otherwise incomplete_install or incomplete_remove.
 	Status string `json:"status,omitempty"`
 	// Remaining are basenames still to install (incomplete_install) or remove (incomplete_remove).
@@ -147,37 +152,66 @@ func styleSortKey(style string) int {
 	}
 }
 
-// RegistryPath returns the absolute path to installation_registry.json.
-func RegistryPath() string {
-	return filepath.Join(config.GetAppConfigDir(), FileName)
+func isMachineScope(scope string) bool {
+	return strings.EqualFold(strings.TrimSpace(scope), "machine")
 }
 
-// Load reads the registry from disk. Missing file yields an empty registry (no error).
-// Invalid JSON returns an error (caller should not overwrite without user intent).
-func Load() (*Registry, error) {
-	var reg *Registry
-	err := withRegistryFileLock(context.Background(), func() error {
-		mu.Lock()
-		defer mu.Unlock()
-		var loadErr error
-		reg, loadErr = loadUnlocked()
-		return loadErr
-	})
-	return reg, err
+func newEmptyRegistry() *Registry {
+	now := time.Now().UTC()
+	return &Registry{
+		SchemaVersion: schemaVersion,
+		Created:       now,
+		LastUpdated:   now,
+		Installations: make(map[string]*Installation),
+	}
 }
 
-func loadUnlocked() (*Registry, error) {
-	path := RegistryPath()
+// scopePath returns the registry file for a scope: the machine file for "machine",
+// otherwise the personal file (paths.ErrNoUserProfile when the account has none).
+func scopePath(scope string) (string, error) {
+	if isMachineScope(scope) {
+		return filepath.Join(paths.MachineDir(), FileName), nil
+	}
+	dir, err := paths.ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, FileName), nil
+}
+
+// lockedScope runs fn on a scope's registry file while holding the in-process mutex and
+// that file's own lock. When reading the machine file (read=true) a lock that cannot be
+// created or opened (a normal user has no write access there) is skipped; a lock timeout
+// or cancelled context is still an error.
+func lockedScope(scope string, read bool, fn func(path string, machine bool) error) error {
+	path, err := scopePath(scope)
+	if err != nil {
+		return err
+	}
+	machine := isMachineScope(scope)
+	fileMode, dirMode := os.FileMode(0o600), os.FileMode(0o750)
+	if machine {
+		fileMode, dirMode = 0o664, 0o755
+	}
+	unlock, err := lockFile(context.Background(), path+".lock", fileMode, dirMode)
+	switch {
+	case err == nil:
+		defer unlock()
+	case read && machine && errors.Is(err, network.ErrLocalFailure):
+	default:
+		return err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	return fn(path, machine)
+}
+
+// readFile parses one registry file. A missing file is an empty registry.
+func readFile(path string, machine bool) (*Registry, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			now := time.Now().UTC()
-			return &Registry{
-				SchemaVersion: schemaVersion,
-				Created:       now,
-				LastUpdated:   now,
-				Installations: make(map[string]*Installation),
-			}, nil
+			return newEmptyRegistry(), nil
 		}
 		return nil, fmt.Errorf("read installation registry: %w", err)
 	}
@@ -196,11 +230,201 @@ func loadUnlocked() (*Registry, error) {
 		normalizeLoadedInstallation(inst)
 	}
 	if migrated {
-		if err := saveUnlocked(&reg); err != nil {
+		if err := writeFile(path, &reg, machine); err != nil && !machine {
 			return nil, fmt.Errorf("persist migrated installation registry: %w", err)
 		}
 	}
 	return &reg, nil
+}
+
+// writeFile writes a registry atomically (user: dir 0750/file 0600; machine: dir 0755/file 0644).
+func writeFile(path string, reg *Registry, machine bool) error {
+	reg.LastUpdated = time.Now().UTC()
+	if reg.Created.IsZero() {
+		reg.Created = reg.LastUpdated
+	}
+	reg.SchemaVersion = schemaVersion
+	dirMode, fileMode := os.FileMode(0o750), os.FileMode(0o600)
+	if machine {
+		dirMode, fileMode = 0o755, 0o644
+	}
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		return fmt.Errorf("mkdir for installation registry: %w", err)
+	}
+	payload, err := json.MarshalIndent(reg, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal installation registry: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, payload, fileMode); err != nil {
+		return fmt.Errorf("write installation registry temp: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		if remErr := os.Remove(tmp); remErr != nil && !os.IsNotExist(remErr) {
+			return fmt.Errorf("rename installation registry: %w (temp file cleanup: %v)", err, remErr)
+		}
+		return fmt.Errorf("rename installation registry: %w", err)
+	}
+	if machine {
+		_ = os.Chmod(path, fileMode)
+	}
+	return nil
+}
+
+// LoadScope reads one scope's registry. A missing file yields an empty registry.
+// Invalid JSON returns an error (caller should not overwrite without user intent).
+// The user scope needs a personal home (paths.ErrNoUserProfile otherwise); machine-scope
+// rows left in a legacy personal registry are not part of the user scope.
+func LoadScope(scope string) (*Registry, error) {
+	path, err := scopePath(scope)
+	if err != nil {
+		return nil, err
+	}
+	reg := newEmptyRegistry()
+	// An absent machine file is simply empty: do not lock (which would create the directory).
+	if _, statErr := os.Stat(path); !isMachineScope(scope) || !os.IsNotExist(statErr) {
+		err = lockedScope(scope, true, func(path string, machine bool) error {
+			var rerr error
+			reg, rerr = readFile(path, machine)
+			return rerr
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !isMachineScope(scope) {
+		for k, inst := range reg.Installations {
+			if inst != nil && isMachineScope(inst.Scope) {
+				delete(reg.Installations, k)
+			}
+		}
+		return reg, nil
+	}
+	// Without write access to the machine registry nobody can have copied the legacy rows
+	// into it, so read them from the legacy personal files for IDs the machine file lacks.
+	if !machineWritable() {
+		for k, inst := range legacyMachineRows() {
+			if _, ok := reg.Installations[k]; !ok {
+				reg.Installations[k] = inst
+			}
+		}
+	}
+	return reg, nil
+}
+
+// Load reads the user and machine registries merged; the machine record wins when a
+// font ID is in both. A machine registry this account cannot read is logged at debug
+// level and skipped; a missing personal home just means no user records.
+func Load() (*Registry, error) {
+	user, err := LoadScope("user")
+	if errors.Is(err, paths.ErrNoUserProfile) {
+		user, err = newEmptyRegistry(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	machine, err := LoadScope("machine")
+	if errors.Is(err, fs.ErrPermission) {
+		if lg := logging.GetLogger(); lg != nil {
+			lg.Debug("machine installation registry unreadable: %v", err)
+		}
+		machine, err = newEmptyRegistry(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for k, inst := range machine.Installations {
+		user.Installations[k] = inst
+	}
+	if machine.LastUpdated.After(user.LastUpdated) {
+		user.LastUpdated = machine.LastUpdated
+	}
+	return user, nil
+}
+
+// machineWritable reports whether this account can write the machine registry
+// (without creating anything).
+func machineWritable() bool {
+	path, _ := scopePath("machine")
+	if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		_ = f.Close()
+		return true
+	}
+	if _, err := os.Stat(path); err == nil {
+		return false
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".fontget-write-test-*")
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+	_ = os.Remove(f.Name())
+	return true
+}
+
+// legacyMachineRows returns machine-scoped rows found in the legacy personal registries
+// (~/.fontget/installation_registry.json) of the process home and, under sudo, the
+// invoking user's home. It never modifies those files.
+func legacyMachineRows() map[string]*Installation {
+	homes := map[string]bool{}
+	if h, err := os.UserHomeDir(); err == nil {
+		homes[h] = true
+	}
+	if h, err := paths.Home(); err == nil {
+		homes[h] = true
+	}
+	rows := make(map[string]*Installation)
+	for home := range homes {
+		data, err := os.ReadFile(filepath.Join(home, ".fontget", FileName))
+		if err != nil {
+			continue
+		}
+		var legacy Registry
+		if json.Unmarshal(data, &legacy) != nil {
+			continue
+		}
+		if _, err := applyRegistryMigrations(&legacy); err != nil {
+			continue
+		}
+		for k, inst := range legacy.Installations {
+			if inst == nil || !isMachineScope(inst.Scope) {
+				continue
+			}
+			if _, dup := rows[k]; !dup {
+				normalizeLoadedInstallation(inst)
+				rows[k] = inst
+			}
+		}
+	}
+	return rows
+}
+
+// CopyLegacyMachineRows copies machine-scoped rows from the legacy personal registries
+// into the machine registry, skipping IDs already there. It is best effort: if the
+// machine registry cannot be written nothing happens and readers fall back to the
+// legacy rows. The legacy files are never changed.
+func CopyLegacyMachineRows() {
+	rows := legacyMachineRows()
+	if len(rows) == 0 {
+		return
+	}
+	_ = lockedScope("machine", false, func(path string, _ bool) error {
+		reg, err := readFile(path, true)
+		if err != nil {
+			return err
+		}
+		added := false
+		for k, inst := range rows {
+			if _, ok := reg.Installations[k]; !ok {
+				reg.Installations[k] = inst
+				added = true
+			}
+		}
+		if !added {
+			return nil
+		}
+		return writeFile(path, reg, true)
+	})
 }
 
 func normalizeLoadedInstallation(inst *Installation) {
@@ -215,56 +439,27 @@ func normalizeLoadedInstallation(inst *Installation) {
 	inst.Families = normalizeFamilyGroups(inst.Families)
 }
 
-// Save writes the registry atomically.
+// Save writes reg to the user-scope registry file.
 func Save(reg *Registry) error {
 	if reg == nil {
 		return fmt.Errorf("nil registry")
 	}
-	return withRegistryFileLock(context.Background(), func() error {
-		mu.Lock()
-		defer mu.Unlock()
-		return saveUnlocked(reg)
+	return lockedScope("user", false, func(path string, machine bool) error {
+		return writeFile(path, reg, machine)
 	})
-}
-
-func saveUnlocked(reg *Registry) error {
-	reg.LastUpdated = time.Now().UTC()
-	if reg.Created.IsZero() {
-		reg.Created = reg.LastUpdated
-	}
-	reg.SchemaVersion = schemaVersion
-	path := RegistryPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return fmt.Errorf("mkdir for installation registry: %w", err)
-	}
-	payload, err := json.MarshalIndent(reg, "", "  ")
-	if err != nil {
-		return fmt.Errorf("marshal installation registry: %w", err)
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, payload, 0o600); err != nil {
-		return fmt.Errorf("write installation registry temp: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		if remErr := os.Remove(tmp); remErr != nil && !os.IsNotExist(remErr) {
-			return fmt.Errorf("rename installation registry: %w (temp file cleanup: %v)", err, remErr)
-		}
-		return fmt.Errorf("rename installation registry: %w", err)
-	}
-	return nil
 }
 
 // UpsertParams describes a full or partial install/remove record to persist.
 type UpsertParams struct {
-	FontID               string
-	CatalogName          string
-	InstallationSource   string
-	Scope                string
-	FontGetVersion       string
-	Files                []InstalledFontFile // currently present tracked files
-	Status               string              // empty = complete; incomplete_install | incomplete_remove
-	Remaining            []string            // basenames still to install or remove
-	LastErrors           []string
+	FontID             string
+	CatalogName        string
+	InstallationSource string
+	Scope              string
+	FontGetVersion     string
+	Files              []InstalledFontFile // currently present tracked files
+	Status             string              // empty = complete; incomplete_install | incomplete_remove
+	Remaining          []string            // basenames still to install or remove
+	LastErrors         []string
 }
 
 // UpsertInstallation writes a complete or incomplete installation record.
@@ -285,11 +480,8 @@ func UpsertInstallation(p UpsertParams) error {
 	}
 	key := strings.ToLower(strings.TrimSpace(p.FontID))
 
-	return withRegistryFileLock(context.Background(), func() error {
-		mu.Lock()
-		defer mu.Unlock()
-
-		reg, err := loadUnlocked()
+	return lockedScope(p.Scope, false, func(path string, machine bool) error {
+		reg, err := readFile(path, machine)
 		if err != nil {
 			return err
 		}
@@ -312,7 +504,7 @@ func UpsertInstallation(p UpsertParams) error {
 			inst.LastErrors = nil
 		}
 		reg.Installations[key] = inst
-		return saveUnlocked(reg)
+		return writeFile(path, reg, machine)
 	})
 }
 
@@ -445,21 +637,20 @@ func (inst *Installation) IsIncomplete() bool {
 	return s == StatusIncompleteInstall || s == StatusIncompleteRemove
 }
 
-// RemoveInstallation deletes the record for fontID (case-insensitive).
-func RemoveInstallation(fontID string) error {
+// RemoveInstallation deletes the record for fontID (case-insensitive) from the registry
+// file of scope ("machine", otherwise user) only.
+func RemoveInstallation(fontID, scope string) error {
 	key := strings.ToLower(strings.TrimSpace(fontID))
 	if key == "" {
 		return nil
 	}
-	return withRegistryFileLock(context.Background(), func() error {
-		mu.Lock()
-		defer mu.Unlock()
-		reg, err := loadUnlocked()
+	return lockedScope(scope, false, func(path string, machine bool) error {
+		reg, err := readFile(path, machine)
 		if err != nil {
 			return err
 		}
 		delete(reg.Installations, key)
-		return saveUnlocked(reg)
+		return writeFile(path, reg, machine)
 	})
 }
 

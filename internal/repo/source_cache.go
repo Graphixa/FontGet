@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"fontget/internal/paths"
 )
 
 const sourceCacheFilePerm = 0600
@@ -19,19 +21,7 @@ type catalogFontCountHeader struct {
 
 // SourceCachePath returns the cache file for a source (~/.fontget/sources/{name}.json).
 func SourceCachePath(sourceName string) (string, error) {
-	dir, err := sourcesCacheDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, sanitizeSourceNameForFilename(sourceName)+".json"), nil
-}
-
-func sourcesCacheDir() (string, error) {
-	cacheDir, err := getFontGetDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(cacheDir, "sources"), nil
+	return filepath.Join(paths.SourcesDir(), sanitizeSourceNameForFilename(sourceName)+".json"), nil
 }
 
 // FontCountFromCatalogJSON returns source_info.total_fonts from a FontGet-Sources catalog.
@@ -146,10 +136,7 @@ func renameReplace(tmp, dest string) error {
 // (currently enabled/present sources). Include failed sources in keepSourceNames so
 // their previous good cache is retained. Leftover temp files are also removed.
 func PruneStaleSourceCaches(keepSourceNames []string) error {
-	dir, err := sourcesCacheDir()
-	if err != nil {
-		return err
-	}
+	dir := paths.SourcesDir()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {

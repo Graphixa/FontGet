@@ -132,6 +132,9 @@ func (tm *ThemeManager) GetColors() *ModeColors {
 // User themes: {themeName}.yaml (e.g., "catppuccin.yaml")
 // Theme names are normalized (spaces/underscores -> hyphens) for consistent file matching
 func (tm *ThemeManager) GetThemePath(themeName string) (string, error) {
+	if tm.configDir == "" {
+		return "", fmt.Errorf("theme file not found: %s.yaml (no user profile)", themeName)
+	}
 	themesDir := filepath.Join(tm.configDir, "themes")
 
 	// Normalize theme name for consistent file matching
@@ -312,7 +315,7 @@ var globalThemeManager *ThemeManager
 // InitThemeManager initializes the global theme manager
 // This should be called during application startup
 func InitThemeManager() error {
-	configDir := config.GetAppConfigDir()
+	configDir, _ := config.GetAppConfigDir() // "" without a profile: no user themes
 
 	globalThemeManager = NewThemeManager(configDir)
 
@@ -364,7 +367,8 @@ func GetThemeManager() *ThemeManager {
 		_ = InitThemeManager()
 	}
 	if globalThemeManager == nil {
-		globalThemeManager = NewThemeManager(config.GetAppConfigDir())
+		configDir, _ := config.GetAppConfigDir()
+		globalThemeManager = NewThemeManager(configDir)
 	}
 	if globalThemeManager.GetCurrentTheme() == nil {
 		globalThemeManager.SetTheme(LoadSystemTheme())

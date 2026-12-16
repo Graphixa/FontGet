@@ -2,21 +2,23 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"time"
 
+	"fontget/internal/paths"
 	"fontget/internal/platform"
 )
 
 // UserConfig represents the user's configuration
 type UserConfig struct {
-	FirstRunCompleted   bool                    `json:"first_run_completed"`
-	AgreementsAccepted  bool                    `json:"agreements_accepted"` // EULA / end-user agreement accepted (e.g. via --accept-agreements)
-	AcceptedSources     map[string]SourceAccept `json:"accepted_sources"`
-	SourcesLastUpdated  time.Time               `json:"sources_last_updated,omitempty"`
+	FirstRunCompleted  bool                    `json:"first_run_completed"`
+	AgreementsAccepted bool                    `json:"agreements_accepted"` // EULA / end-user agreement accepted (e.g. via --accept-agreements)
+	AcceptedSources    map[string]SourceAccept `json:"accepted_sources"`
+	SourcesLastUpdated time.Time               `json:"sources_last_updated,omitempty"`
 }
 
 // SourceAccept represents acceptance of a font source
@@ -34,11 +36,12 @@ func DefaultConfig() *UserConfig {
 	}
 }
 
-// GetConfigDir returns the platform-specific config directory
+// GetConfigDir returns the platform-specific config directory (paths.ErrNoUserProfile
+// when the account has no personal home).
 func GetConfigDir() (string, error) {
-	homeDir, err := os.UserHomeDir()
+	homeDir, err := paths.Home()
 	if err != nil {
-		return "", fmt.Errorf("failed to get user home directory: %w", err)
+		return "", err
 	}
 
 	var configDir string
@@ -123,6 +126,9 @@ func SaveAppState(config *UserConfig) error {
 // IsFirstRun checks if this is the user's first time running FontGet
 func IsFirstRun() (bool, error) {
 	config, err := LoadAppState()
+	if errors.Is(err, paths.ErrNoUserProfile) {
+		return false, nil // unattended machine account (root/SYSTEM): nothing to onboard
+	}
 	if err != nil {
 		return false, err
 	}

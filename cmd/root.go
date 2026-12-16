@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"fontget/internal/components"
 	"fontget/internal/config"
+	"fontget/internal/installations"
 	"fontget/internal/logging"
 	"fontget/internal/onboarding"
 	"fontget/internal/output"
@@ -80,6 +81,14 @@ var rootCmd = &cobra.Command{
 		return cmd.Help()
 	},
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		// Machine install records used to live in the personal registry; an elevated
+		// run copies them to the machine registry (readers fall back to them otherwise).
+		if fm, err := platform.NewFontManager(); err == nil {
+			if elevated, _ := fm.IsElevated(); elevated {
+				installations.CopyLegacyMachineRows()
+			}
+		}
+
 		// Load user preferences to get logging config
 		appConfig := config.GetUserPreferences()
 

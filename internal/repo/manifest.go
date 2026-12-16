@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"fontget/internal/config"
+	"fontget/internal/paths"
 )
 
 type cachedManifestSlot struct {
@@ -59,10 +60,7 @@ func getCachedManifestMatching() (*FontManifest, error) {
 }
 
 func getCachedManifest(matchingOnly bool) (*FontManifest, error) {
-	dir, err := getFontGetDir()
-	if err != nil {
-		return nil, err
-	}
+	dir := paths.SourcesDir()
 
 	manifestMemoMu.Lock()
 	if manifestMemo.dir == dir {

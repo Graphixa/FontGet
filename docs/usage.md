@@ -110,6 +110,7 @@ Fonts can also be installed from a local font file, folder, or zip archive (incl
 - Names with spaces must be quoted: "Open Sans".
 - You can pass multiple font names or IDs in one command.
 - **Scope (`--scope`):** By default, fonts are installed for your user only. With `sudo` or from an elevated terminal, FontGet will install fonts system-wide unless you add `--scope user`. Use `--scope machine` to specifically install fonts system-wide (so long as you have the write permissions).
+- **Default scope:** `machine` when FontGet runs with administrator rights (elevated terminal, `sudo`, or SYSTEM/root in unattended deployments), `user` otherwise. `--scope user` always forces a per-user install. `--scope machine` without the rights fails with an elevation error. Machine installs are recorded in a machine-wide registry (see [Codebase](development/codebase.md#runtime-data-not-in-the-git-tree)), so every user sees them in `fontget list`; each user's own installs and settings stay in `~/.fontget/`.
 - **One scope per font:** A font installed machine-wide is already available to every user, so FontGet keeps each Font ID in a single scope:
   - Installing a font to user scope when it is already installed machine-wide is skipped ("already installed machine-wide (all users)").
   - `--force` updates the machine-wide copy instead, which needs an elevated terminal (administrator on Windows, `sudo` on macOS and Linux). Without one, FontGet says so and prints the command to re-run, for example `sudo fontget add roboto --force`. If `fontget` lives outside the system directories (for example `~/.local/bin` from the shell installer, which `sudo` usually cannot see), the printed command uses its full path instead.
@@ -273,6 +274,14 @@ fontget sources disable --name nerd
 fontget sources set --name "My Source" --url https://new.example.com/fonts.json
 fontget sources set --name mysource --priority 5 --prefix mysource
 ```
+
+**Shared sources for all users:** `sources add`, `remove` and `set` take `--scope user|machine`. The default is `user` (your own list in `~/.fontget/manifest.json`), or `machine` for an account with no personal profile (for example SYSTEM or root without `sudo`). `--scope machine` writes the list shared by every user on the computer (`%ProgramData%\FontGet\manifest.json`, `/Library/Application Support/FontGet/manifest.json` on macOS, `/var/lib/fontget/manifest.json` on Linux) and needs administrator rights:
+
+```bash
+sudo fontget sources add --name "Corp Fonts" --url https://fonts.example.com/fonts.json --prefix corp --scope machine
+```
+
+Everyone sees built-in, shared and personal sources together. Names and prefixes must be unique across all three; if a shared source later clashes with a personal one, the shared source wins and the personal one is skipped with a warning. Shared sources can only be changed with `--scope machine`; they cannot be enabled, disabled or edited per user.
 
 ### Examples
 ```bash

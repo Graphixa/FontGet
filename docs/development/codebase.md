@@ -699,7 +699,7 @@ Treat that output as **informational triage**, not as the same bar as CI.
 **Status**: ✅ Active - Download networking layer
 
 ### `internal/installations/`
-**Purpose**: Persist FontGet install provenance beside the sources manifest (`installation_registry.json` under **`~/.fontget/`**, basename **`installations.FileName`**).
+**Purpose**: Persist FontGet install provenance beside the sources manifest (`installation_registry.json` under **`~/.fontget/`** for user-scope records and under the machine directory for machine-scope records, basename **`installations.FileName`**; `Load()` merges both, machine wins).
 **Files**:
 - `registry.go`: Types, **`Load`** / **`Save`**, **`RecordInstallation`** / **`RemoveInstallation`**, **`PathIndex`** / **`FamilyInstallationsIndex`**, **`BasenamesForDir`**, **`NormalizePathKey`**, **`RegistryPath`**
 - `registry_migrate.go`: **`schema_version`** migration — **`buildRegistryMigrations()`** lists allowed one-hop transitions from older on-disk labels to the current constant in **`registry.go`**; **`Load`** runs migrations after JSON decode and rewrites the file when any step applied; unknown versions fail **`Load`**
@@ -999,6 +999,9 @@ Treat that output as **informational triage**, not as the same bar as CI.
 **Purpose**: Per-user FontGet home — `config.yaml`, `manifest.json`, `installation_registry.json`, logs, themes, and downloaded FontGet-Sources JSON cache files (filenames correspond to built-in `Filename` fields in `internal/sources.DefaultSources()`). Exact paths are resolved by `internal/config` / `internal/repo` / `internal/installations`.
 
 **Status**: ✅ Active - Runtime data (not committed)
+
+### Machine directory
+**Purpose**: Data shared by every user on the computer. Resolved by `internal/paths.MachineDir()`: `%ProgramData%\FontGet` on Windows, `/Library/Application Support/FontGet` on macOS, `/var/lib/fontget` on Linux. Holds `installation_registry.json` (records of `--scope machine` installs; user installs stay in `~/.fontget/installation_registry.json`) and `manifest.json` (the shared source list written by `fontget sources add --scope machine`). Accounts with no personal home (Windows SYSTEM, root without `SUDO_USER`) get `ErrNoUserProfile` from personal-path code, keep their catalog cache in `<machine dir>/cache/sources`, and log to `%ProgramData%\FontGet\Logs` or `/var/log/fontget`. `internal/paths` is the single place that decides the personal home (under `sudo` it is the invoking user's home).
 
 ---
 

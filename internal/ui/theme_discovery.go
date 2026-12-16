@@ -168,7 +168,10 @@ func discoverEmbeddedThemes() ([]*ThemeInfo, error) {
 
 // discoverUserThemes scans user themes directory (~/.fontget/themes/)
 func discoverUserThemes() ([]*ThemeInfo, error) {
-	configDir := config.GetAppConfigDir()
+	configDir, err := config.GetAppConfigDir()
+	if err != nil {
+		return []*ThemeInfo{}, nil // no user profile: no user themes
+	}
 	themesDir := filepath.Join(configDir, "themes")
 
 	// Check if themes directory exists
@@ -179,7 +182,7 @@ func discoverUserThemes() ([]*ThemeInfo, error) {
 	themeMap := make(map[string]*ThemeInfo)
 
 	// Walk user themes directory
-	err := filepath.Walk(themesDir, func(path string, info os.FileInfo, err error) error {
+	err = filepath.Walk(themesDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}

@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"fontget/internal/network"
+	"fontget/internal/paths"
 	"fontget/internal/platform"
 	"fontget/internal/sources"
 	"fontget/internal/version"
@@ -23,6 +25,9 @@ type Manifest struct {
 	FontGetVersion string                  `json:"fontget_version"`
 	Sources        map[string]SourceConfig `json:"sources"`
 	CachePolicy    CachePolicy             `json:"cache_policy"`
+
+	// shadowed holds personal sources hidden by a shared source of the same name/prefix.
+	shadowed map[string]SourceConfig
 }
 
 // SourceConfig represents configuration for a single font source
@@ -32,9 +37,12 @@ type SourceConfig struct {
 	Enabled    bool       `json:"enabled"`
 	Filename   string     `json:"filename"`
 	Priority   int        `json:"priority"`
-	LastSynced *time.Time `json:"last_synced"`
-	FontCount  int        `json:"font_count"`
-	Version    string     `json:"version"`
+	LastSynced *time.Time `json:"last_synced,omitempty"`
+	FontCount  int        `json:"font_count,omitempty"`
+	Version    string     `json:"version,omitempty"`
+
+	// Shared marks a source from the machine-wide list (not part of the personal manifest).
+	Shared bool `json:"-"`
 }
 
 // CachePolicy defines cache management behavior
@@ -58,7 +66,13 @@ type SourceData struct {
 
 // EnsureManifestExists creates and bootstraps the manifest system if it doesn't exist
 func EnsureManifestExists() error {
-	manifestPath := getManifestPath()
+	manifestPath, err := getManifestPath()
+	if errors.Is(err, paths.ErrNoUserProfile) {
+		return nil // no personal manifest; LoadManifest serves the built-in sources
+	}
+	if err != nil {
+		return err
+	}
 
 	if !fileExists(manifestPath) {
 		// Phase 1: Create default manifest
@@ -108,10 +122,10 @@ func EnsureManifestExists() error {
 // downloadAndParseSource downloads a source file and parses its content
 func downloadAndParseSource(url, filename string) (*SourceData, error) {
 	// Download to ~/.fontget/sources/{filename}
-	sourcePath := filepath.Join(getSourcesDir(), filename)
+	sourcePath := filepath.Join(paths.SourcesDir(), filename)
 
 	// Ensure sources directory exists (as hidden directory)
-	if err := platform.CreateHiddenDirectory(getSourcesDir(), 0750); err != nil {
+	if err := platform.CreateHiddenDirectory(paths.SourcesDir(), 0750); err != nil {
 		return nil, fmt.Errorf("failed to create sources directory: %v", err)
 	}
 
@@ -124,14 +138,33 @@ func downloadAndParseSource(url, filename string) (*SourceData, error) {
 	return parseSourceFile(sourcePath)
 }
 
-// LoadManifest loads the manifest from disk
+// LoadManifest returns the merged view of all sources: built-in, shared (machine),
+// and personal. Use SaveManifest to persist personal changes; shared sources are
+// edited through LoadSharedSources / SaveSharedSources.
 func LoadManifest() (*Manifest, error) {
+	manifest, err := loadPersonalManifest()
+	if err != nil {
+		return nil, err
+	}
+	mergeSharedSources(manifest)
+	return manifest, nil
+}
+
+// loadPersonalManifest loads the personal manifest from disk (built-ins only when
+// the account has no personal home).
+func loadPersonalManifest() (*Manifest, error) {
 	// Ensure manifest exists (auto-bootstrap)
 	if err := EnsureManifestExists(); err != nil {
 		return nil, fmt.Errorf("failed to ensure manifest exists: %v", err)
 	}
 
-	manifestPath := getManifestPath()
+	manifestPath, err := getManifestPath()
+	if errors.Is(err, paths.ErrNoUserProfile) {
+		return createDefaultManifest()
+	}
+	if err != nil {
+		return nil, err
+	}
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read manifest: %v", err)
@@ -183,17 +216,13 @@ func GetEnabledSourcesFromManifest() (map[string]SourceConfig, error) {
 
 // Helper functions
 
-func getManifestPath() string {
-	configDir := GetAppConfigDir()
-	return filepath.Join(configDir, "manifest.json")
+func getManifestPath() (string, error) {
+	configDir, err := GetAppConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(configDir, "manifest.json"), nil
 }
-
-func getSourcesDir() string {
-	configDir := GetAppConfigDir()
-	return filepath.Join(configDir, "sources")
-}
-
-// Note: GetAppConfigDir is now defined in app_config.go to avoid duplication
 
 func createDefaultManifest() (*Manifest, error) {
 	now := time.Now()
@@ -226,15 +255,31 @@ func createDefaultManifest() (*Manifest, error) {
 	}, nil
 }
 
+// saveManifest writes the personal manifest. Shared sources (from the merged view)
+// are never written here; personal sources shadowed by a shared one are kept.
 func saveManifest(manifest *Manifest) error {
-	manifestPath := getManifestPath()
+	manifestPath, err := getManifestPath()
+	if err != nil {
+		return err
+	}
 
 	// Ensure config directory exists (as hidden directory)
 	if err := platform.CreateHiddenDirectory(filepath.Dir(manifestPath), 0750); err != nil {
 		return fmt.Errorf("failed to create config directory: %v", err)
 	}
 
-	data, err := json.MarshalIndent(manifest, "", "  ")
+	personal := *manifest
+	personal.Sources = make(map[string]SourceConfig, len(manifest.Sources)+len(manifest.shadowed))
+	for name, s := range manifest.shadowed {
+		personal.Sources[name] = s
+	}
+	for name, s := range manifest.Sources {
+		if !s.Shared {
+			personal.Sources[name] = s
+		}
+	}
+
+	data, err := json.MarshalIndent(&personal, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal manifest: %v", err)
 	}

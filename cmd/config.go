@@ -210,7 +210,10 @@ var configInfoCmd = &cobra.Command{
 		output.GetVerbose().Info("Starting configuration information display")
 
 		// Show configuration information
-		configPath := config.GetAppConfigPath()
+		configPath, err := config.GetAppConfigPath()
+		if err != nil {
+			return fmt.Errorf("unable to locate configuration: %w", err)
+		}
 		output.GetVerbose().Info("Configuration file location: %s", configPath)
 
 		output.GetDebug().State("Calling config.LoadUserPreferences()")
@@ -274,7 +277,10 @@ var configEditCmd = &cobra.Command{
 		output.GetVerbose().Info("Starting configuration file edit operation")
 
 		// Open configuration file in editor
-		configPath := config.GetAppConfigPath()
+		configPath, err := config.GetAppConfigPath()
+		if err != nil {
+			return fmt.Errorf("unable to locate configuration: %w", err)
+		}
 		output.GetVerbose().Info("Configuration file path: %s", configPath)
 
 		// Try to load current config, but don't block if validation fails
@@ -436,7 +442,10 @@ var configValidateCmd = &cobra.Command{
 		// Get configuration file path
 		output.GetVerbose().Info("Getting configuration file path")
 		output.GetDebug().State("Calling config.GetAppConfigPath()")
-		configPath := config.GetAppConfigPath()
+		configPath, err := config.GetAppConfigPath()
+		if err != nil {
+			return fmt.Errorf("unable to locate configuration: %w", err)
+		}
 		output.GetVerbose().Info("Configuration file path: %s", configPath)
 
 		// Start with a blank line for consistent spacing
@@ -527,7 +536,10 @@ var configResetCmd = &cobra.Command{
 		// Get configuration file path
 		output.GetVerbose().Info("Getting configuration file path")
 		output.GetDebug().State("Calling config.GetAppConfigPath()")
-		configPath := config.GetAppConfigPath()
+		configPath, err := config.GetAppConfigPath()
+		if err != nil {
+			return fmt.Errorf("unable to locate configuration: %w", err)
+		}
 		output.GetVerbose().Info("Configuration file path: %s", configPath)
 
 		// Show confirmation dialog

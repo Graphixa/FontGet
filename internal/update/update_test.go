@@ -603,3 +603,41 @@ func mustTarGz(t *testing.T, name string, payload []byte) []byte {
 	}
 	return buf.Bytes()
 }
+
+func TestCheckExecutableWritable(t *testing.T) {
+	dir := t.TempDir()
+	if err := checkExecutableWritable(filepath.Join(dir, "fontget")); err != nil {
+		t.Fatalf("writable dir: %v", err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("probe file left behind: %v", entries)
+	}
+
+	// A "directory" that is really a file can never receive a replacement binary.
+	file := filepath.Join(dir, "notadir")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := checkExecutableWritable(filepath.Join(file, "fontget"))
+	const want = "fontget is installed for the machine; update it with the package manager that installed it"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+func TestApplyVersionChecksWritableBeforeDownloading(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "notadir")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	previous := executablePath
+	executablePath = func() (string, error) { return filepath.Join(file, "fontget"), nil }
+	t.Cleanup(func() { executablePath = previous })
+
+	// A nil client would panic on any download attempt.
+	err := applyVersion(nil, "1.2.3")
+	if err == nil || !strings.Contains(err.Error(), "update it with the package manager") {
+		t.Fatalf("err = %v", err)
+	}
+}

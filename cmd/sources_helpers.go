@@ -15,6 +15,7 @@ type SourceItem struct {
 	URL       string
 	Enabled   bool
 	IsBuiltIn bool
+	IsShared  bool // from the machine-wide shared list (read-only here)
 	Priority  int
 }
 

@@ -107,9 +107,9 @@ func (m *sourcesModel) initCheckboxList() {
 	items := make([]components.CheckboxItem, len(m.sources))
 	for i, source := range m.sources {
 		items[i] = components.CheckboxItem{
-			Label:   ui.Text.Render(source.Name) + " " + ui.RenderSourceTag(source.IsBuiltIn),
+			Label:   ui.Text.Render(source.Name) + " " + sourceTag(source),
 			Checked: source.Enabled,
-			Enabled: true, // All sources can be toggled
+			Enabled: !source.IsShared, // shared sources cannot be toggled per user
 		}
 	}
 	m.checkboxList = components.NewCheckboxList(items)
@@ -146,7 +146,7 @@ func (m *sourcesModel) syncSourcesToCheckboxList() {
 	for i := range m.checkboxList.Items {
 		if i < len(m.sources) {
 			m.checkboxList.Items[i].Checked = m.sources[i].Enabled
-			m.checkboxList.Items[i].Label = ui.Text.Render(m.sources[i].Name) + " " + ui.RenderSourceTag(m.sources[i].IsBuiltIn)
+			m.checkboxList.Items[i].Label = ui.Text.Render(m.sources[i].Name) + " " + sourceTag(m.sources[i])
 		}
 	}
 	m.checkboxList.Cursor = m.cursor
@@ -247,13 +247,16 @@ func (m *sourcesModel) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.prefixInput.Blur()
 				m.err = ""
 
-				// Set read-only mode for built-in sources
-				m.readOnly = m.sources[m.cursor].IsBuiltIn
+				// Set read-only mode for built-in and shared sources
+				m.readOnly = m.sources[m.cursor].IsBuiltIn || m.sources[m.cursor].IsShared
 			}
 
 		case "d":
 			if len(m.sources) > 0 {
-				if m.sources[m.cursor].IsBuiltIn {
+				if m.sources[m.cursor].IsShared {
+					m.state = "builtin_warning"
+					m.err = "Shared sources cannot be changed here. An administrator manages them with 'fontget sources ... --scope machine'."
+				} else if m.sources[m.cursor].IsBuiltIn {
 					m.state = "builtin_warning"
 					m.err = "Built-in sources cannot be deleted. You can only enable/disable them."
 				} else {
@@ -483,10 +486,19 @@ func convertManifestToSourceItems(manifest *config.Manifest) []SourceItem {
 			URL:       source.URL,
 			Enabled:   source.Enabled,
 			IsBuiltIn: config.IsBuiltInSource(name),
+			IsShared:  source.Shared,
 			Priority:  source.Priority,
 		})
 	}
 	return sources
+}
+
+// sourceTag renders the [Built-in] / [Shared] / [Custom] tag for a source.
+func sourceTag(s SourceItem) string {
+	if s.IsShared {
+		return ui.Text.Render("[Shared]")
+	}
+	return ui.RenderSourceTag(s.IsBuiltIn)
 }
 
 // hasChanges checks if any changes have been made to the sources
@@ -642,6 +654,9 @@ func (m sourcesModel) saveChanges() tea.Cmd {
 		// Update manifest with current sources (including priority)
 		manifest.Sources = make(map[string]config.SourceConfig)
 		for _, source := range m.sources {
+			if source.IsShared {
+				continue // shared sources live in the machine list, never the personal one
+			}
 			manifest.Sources[source.Name] = config.SourceConfig{
 				URL:      source.URL,
 				Prefix:   source.Prefix,

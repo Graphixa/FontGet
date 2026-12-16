@@ -14,6 +14,7 @@ import (
 	"fontget/internal/components"
 	"fontget/internal/config"
 	"fontget/internal/output"
+	"fontget/internal/paths"
 	"fontget/internal/repo"
 	"fontget/internal/shared"
 	"fontget/internal/sources"
@@ -53,7 +54,10 @@ var sourcesInfoCmd = &cobra.Command{
 		output.GetDebug().State("Starting sources info operation")
 
 		// Show sources information
-		manifestPath := filepath.Join(config.GetAppConfigDir(), "manifest.json")
+		manifestPath := "none (no user profile)"
+		if dir, err := config.GetAppConfigDir(); err == nil {
+			manifestPath = filepath.Join(dir, "manifest.json")
+		}
 
 		output.GetDebug().State("Calling config.LoadManifest()")
 		configManifest, err := config.LoadManifest()
@@ -66,25 +70,19 @@ var sourcesInfoCmd = &cobra.Command{
 		}
 
 		// Check if source files actually exist - if not, force refresh with spinner
-		home, err := os.UserHomeDir()
+		sourcesDir := paths.SourcesDir()
 		var r *repo.Repository
 		var manifest *repo.FontManifest
 
-		if err == nil {
-			sourcesDir := filepath.Join(home, ".fontget", "sources")
-			if entries, err := os.ReadDir(sourcesDir); err != nil || len(entries) == 0 {
-				// No source files exist, force refresh with spinner
-				if logger != nil {
-					logger.Info("No source files found, forcing refresh with spinner")
-				}
-				r, _ = repo.GetRepositoryWithRefresh()
-			} else {
-				// Source files exist, use normal repository loading
-				r, _ = repo.GetRepository()
+		if entries, err := os.ReadDir(sourcesDir); err != nil || len(entries) == 0 {
+			// No source files exist, force refresh with spinner
+			if logger != nil {
+				logger.Info("No source files found, forcing refresh with spinner")
 			}
+			r, _ = repo.GetRepositoryWithRefresh()
 		} else {
-			// Fallback to normal repository loading
-			r, err = repo.GetRepository()
+			// Source files exist, use normal repository loading
+			r, _ = repo.GetRepository()
 		}
 
 		if err != nil {
@@ -110,15 +108,9 @@ var sourcesInfoCmd = &cobra.Command{
 		}
 		// enabled/disabled counts are derived below; no need to precompute ordered list here
 
-		sourcesDir := ""
-		if err == nil {
-			sourcesDir = filepath.Join(home, ".fontget", "sources")
-		}
 		totalCacheSize := int64(0)
-		if sourcesDir != "" {
-			if _, err := os.Stat(sourcesDir); err == nil {
-				totalCacheSize = getDirSize(sourcesDir)
-			}
+		if _, err := os.Stat(sourcesDir); err == nil {
+			totalCacheSize = getDirSize(sourcesDir)
 		}
 
 		// Build summary content with requested layout and spacing
@@ -246,16 +238,7 @@ var sourcesInfoCmd = &cobra.Command{
 			}
 
 			// Determine Type (plain text, no styling)
-			isBuiltIn := false
-			if def != nil {
-				if _, ok := def.Sources[sourceName]; ok {
-					isBuiltIn = true
-				}
-			}
-			typ := "Custom"
-			if isBuiltIn {
-				typ = "Built-in"
-			}
+			typ := map[string]string{"built-in": "Built-in", "shared": "Shared", "personal": "Custom"}[config.SourceOrigin(sourceName, source)]
 
 			row := []string{
 				displayName,
@@ -595,15 +578,7 @@ var sourcesValidateCmd = &cobra.Command{
 		// Get sources directory
 		output.GetVerbose().Info("Getting sources directory")
 		output.GetDebug().State("Calling getSourcesDir()")
-		home, err := os.UserHomeDir()
-		if err != nil {
-			GetLogger().Error("Failed to get home directory: %v", err)
-			output.GetVerbose().Error("%v", err)
-			output.GetDebug().Error("os.UserHomeDir() failed: %v", err)
-			return fmt.Errorf("unable to access home directory: %v", err)
-		}
-
-		sourcesDir := filepath.Join(home, ".fontget", "sources")
+		sourcesDir := paths.SourcesDir()
 		output.GetVerbose().Info("Validating sources directory: %s", sourcesDir)
 
 		// Check if sources directory exists

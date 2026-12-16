@@ -1293,6 +1293,10 @@ func installFont(
 			GetLogger().Warn("Installed %s machine-wide but could not remove the user-scope copy: %v", fontID, rmErr)
 			notes = append(notes, notePromoteUserCopyFail)
 		} else {
+			// The user-scope record is stale now that the machine record exists.
+			if err := installations.RemoveInstallation(fontID, "user"); err != nil {
+				GetLogger().Warn("Could not drop the user-scope record for %s: %v", fontID, err)
+			}
 			notes = append(notes, notePromotedUserCopy)
 		}
 	}

@@ -110,15 +110,6 @@ type GoogleFontsResponse struct {
 	} `json:"items"`
 }
 
-// getFontGetDir returns the path to the user's ~/.fontget directory
-func getFontGetDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("failed to get user home directory: %w", err)
-	}
-	return filepath.Join(home, ".fontget"), nil
-}
-
 // sanitizeSourceNameForFilename converts a source name to a safe filename
 // by converting to lowercase and replacing spaces with underscores
 func sanitizeSourceNameForFilename(sourceName string) string {

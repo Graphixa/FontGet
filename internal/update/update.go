@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"fontget/internal/config"
@@ -97,7 +98,29 @@ func UpdateToVersion(targetVersion string) error {
 	return applyVersion(client, targetSemver)
 }
 
+const errPackageManagerUpdate = "fontget is installed for the machine; update it with the package manager that installed it"
+
+// checkExecutableWritable fails when the directory holding execPath cannot receive a
+// replacement binary (a machine-wide install updated by a package manager).
+func checkExecutableWritable(execPath string) error {
+	f, err := os.CreateTemp(filepath.Dir(execPath), ".fontget-update-*")
+	if err != nil {
+		return errors.New(errPackageManagerUpdate)
+	}
+	_ = f.Close()
+	_ = os.Remove(f.Name())
+	return nil
+}
+
 func applyVersion(client *releaseClient, releaseVersion string) error {
+	cmdPath, err := executablePath()
+	if err != nil {
+		return fmt.Errorf("failed to get executable path: %w", err)
+	}
+	if err := checkExecutableWritable(cmdPath); err != nil {
+		return err
+	}
+
 	archiveName := currentArchiveName(releaseVersion)
 	ctx := context.Background()
 	checksumBytes, err := client.checksums(ctx, releaseVersion)
@@ -123,10 +146,6 @@ func applyVersion(client *releaseClient, releaseVersion string) error {
 		return fmt.Errorf("failed to extract binary from %s: %w", archiveName, err)
 	}
 
-	cmdPath, err := executablePath()
-	if err != nil {
-		return fmt.Errorf("failed to get executable path: %w", err)
-	}
 	if err := replaceExecutable(cmdPath, binary); err != nil {
 		return mapLibraryError(err)
 	}

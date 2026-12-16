@@ -685,7 +685,7 @@ func removeFontFiles(params RemoveFontFilesParams) (removed, skipped, failed int
 	}
 
 	if track && err == nil && failed == 0 && len(left) == 0 {
-		if rmErr := installations.RemoveInstallation(params.FontID); rmErr != nil {
+		if rmErr := installations.RemoveInstallation(params.FontID, string(params.Scope)); rmErr != nil {
 			output.GetDebug().Error("remove installation registry entry: %v", rmErr)
 		}
 	}

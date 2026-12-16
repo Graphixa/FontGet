@@ -2,6 +2,7 @@ package config
 
 import (
 	_ "embed"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"fontget/internal/logging"
+	"fontget/internal/paths"
 	"fontget/internal/platform"
 
 	"gopkg.in/yaml.v3"
@@ -77,28 +79,25 @@ type UpdateSection struct {
 
 // GetAppConfigDir returns the app-specific config directory (~/.fontget)
 // This is now consolidated with the manifest system
-func GetAppConfigDir() string {
-	homeDir, err := os.UserHomeDir()
+// It returns paths.ErrNoUserProfile when the account has no personal home.
+func GetAppConfigDir() (string, error) {
+	configDir, err := paths.ConfigDir()
 	if err != nil {
-		// Fallback to current directory if we can't get home directory
-		// This is a graceful degradation - system continues to work
-		// Note: In production, this should be very rare (only in containerized/restricted environments)
-		return ".fontget"
+		return "", err
 	}
-
-	configDir := filepath.Join(homeDir, ".fontget")
-
 	if err := platform.CreateHiddenDirectory(configDir, 0750); err != nil {
-		fmt.Fprintf(os.Stderr, "fontget: warning: could not create config directory %q: %v\n", configDir, err)
+		return "", fmt.Errorf("could not create config directory %q: %w", configDir, err)
 	}
-
-	return configDir
+	return configDir, nil
 }
 
 // GetAppConfigPath returns the path to the app config file
-func GetAppConfigPath() string {
-	configDir := GetAppConfigDir()
-	return filepath.Join(configDir, "config.yaml")
+func GetAppConfigPath() (string, error) {
+	configDir, err := GetAppConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(configDir, "config.yaml"), nil
 }
 
 // CurrentConfigVersion is the current config schema version.
@@ -380,8 +379,14 @@ func handleLegacyFieldMapping(data []byte) []byte {
 // schema (matching keys copied over, explicit rules for renames/structure) and the
 // updated config is saved. Otherwise legacy field mapping and merge with defaults apply.
 func GetUserPreferences() *AppConfig {
-	configPath := GetAppConfigPath()
 	config := DefaultUserPreferences()
+	configPath, err := GetAppConfigPath()
+	if err != nil {
+		if !errors.Is(err, paths.ErrNoUserProfile) {
+			fmt.Fprintf(os.Stderr, "fontget: warning: %v\n", err)
+		}
+		return config
+	}
 
 	data, err := os.ReadFile(configPath)
 	if err != nil {
@@ -481,9 +486,9 @@ func ExpandLogPath(logPath string) (string, error) {
 		return "", fmt.Errorf("log path is empty")
 	}
 
-	homeDir, err := os.UserHomeDir()
+	homeDir, err := paths.Home()
 	if err != nil {
-		return "", fmt.Errorf("failed to get user home directory: %w", err)
+		return "", err
 	}
 
 	// Replace $home with actual home directory (case-insensitive)
@@ -601,7 +606,10 @@ func getDefaultEditor() string {
 
 // LoadUserPreferences loads the user preferences from file
 func LoadUserPreferences() (*AppConfig, error) {
-	configPath := GetAppConfigPath()
+	configPath, err := GetAppConfigPath()
+	if err != nil {
+		return nil, err
+	}
 
 	// If config file doesn't exist, create it with comments and return default config
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
@@ -654,13 +662,19 @@ func LoadUserPreferences() (*AppConfig, error) {
 
 // GenerateInitialUserPreferences generates a new user preferences file with helpful comments
 func GenerateInitialUserPreferences() error {
-	configPath := GetAppConfigPath()
+	configPath, err := GetAppConfigPath()
+	if err != nil {
+		return err
+	}
 	return saveDefaultAppConfigWithComments(configPath)
 }
 
 // SaveUserPreferences saves the user preferences to file, preserving comments if the file exists
 func SaveUserPreferences(config *AppConfig) error {
-	configPath := GetAppConfigPath()
+	configPath, err := GetAppConfigPath()
+	if err != nil {
+		return err
+	}
 
 	// Check if file exists - if it does, try to preserve comments
 	if _, err := os.Stat(configPath); err == nil {
@@ -989,7 +1003,13 @@ func ValidateUserPreferences(config *AppConfig) error {
 // This preserves all user customizations while applying new defaults.
 // Called by the update command after a successful binary update.
 func MigrateConfigAfterUpdate() error {
-	configPath := GetAppConfigPath()
+	configPath, err := GetAppConfigPath()
+	if err != nil {
+		if errors.Is(err, paths.ErrNoUserProfile) {
+			return nil
+		}
+		return err
+	}
 
 	// Check if config file exists
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {

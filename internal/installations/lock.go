@@ -10,30 +10,15 @@ import (
 	"fontget/internal/network"
 )
 
-func registryLockPath() string {
-	return RegistryPath() + ".lock"
-}
-
-func withRegistryFileLock(ctx context.Context, fn func() error) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	unlock, err := lockFile(ctx, registryLockPath())
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	return fn()
-}
-
-func lockFile(ctx context.Context, path string) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+func lockFile(ctx context.Context, path string, fileMode, dirMode os.FileMode) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return nil, fmt.Errorf("%w: lock dir: %v", network.ErrLocalFailure, err)
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return nil, fmt.Errorf("%w: open lock: %v", network.ErrLocalFailure, err)
 	}
+	_ = f.Chmod(fileMode)
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -63,5 +48,5 @@ func lockFile(ctx context.Context, path string) (func(), error) {
 
 // LockDestination serializes conflicting destination mutations in fontDir. Not held during downloads.
 func LockDestination(ctx context.Context, fontDir string) (func(), error) {
-	return lockFile(ctx, filepath.Join(fontDir, ".fontget-install.lock"))
+	return lockFile(ctx, filepath.Join(fontDir, ".fontget-install.lock"), 0o600, 0o750)
 }

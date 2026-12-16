@@ -212,6 +212,9 @@ fontget update --version 2.2.0
 > [!NOTE]
 > The self-update system works regardless of how you originally installed FontGet (shell script, package manager, etc.).
 
+> [!NOTE]
+> If FontGet is installed machine-wide and your account cannot replace the executable, `fontget update` stops before downloading anything and tells you to update with the package manager (or deployment tool) that installed it. `fontget update --check` still works.
+
 ## Uninstalling FontGet
 
 ### macOS

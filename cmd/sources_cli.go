@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"fontget/internal/cmdutils"
 	"fontget/internal/config"
 	"fontget/internal/output"
+	"fontget/internal/paths"
 	"fontget/internal/shared"
 	"fontget/internal/ui"
 
@@ -85,6 +87,9 @@ func initSourcesCLI() {
 	sourcesAddCmd.Flags().StringP("url", "u", "", "Source URL (required; http or https)")
 	sourcesAddCmd.Flags().StringP("prefix", "p", "", "Source prefix (default: from name)")
 	sourcesAddCmd.Flags().Int("priority", 0, "Priority (lower is higher; default: next available)")
+	sourcesAddCmd.Flags().String("scope", "", sourcesScopeUsage)
+	sourcesRemoveCmd.Flags().String("scope", "", sourcesScopeUsage)
+	sourcesSetCmd.Flags().String("scope", "", sourcesScopeUsage)
 	_ = sourcesAddCmd.MarkFlagRequired("name")
 	_ = sourcesAddCmd.MarkFlagRequired("url")
 
@@ -106,6 +111,69 @@ func initSourcesCLI() {
 	_ = sourcesSetCmd.MarkFlagRequired("name")
 }
 
+const sourcesScopeUsage = "Source list to change: user (personal, default) or machine (shared by all users; needs administrator rights)"
+
+// sourcesList is the list that sources add/remove/set change: the personal list
+// (scope user) or the shared machine-wide list (scope machine).
+type sourcesList struct {
+	merged  *config.Manifest // built-in + shared + personal: used for clash checks and priorities
+	edit    *config.Manifest // the manifest whose Sources are changed
+	machine bool
+}
+
+// loadSourcesList picks the list from --scope. Without --scope it is the personal list,
+// or the shared list when the account has no personal home (root/SYSTEM).
+func loadSourcesList(cmd *cobra.Command) (*sourcesList, error) {
+	scope, _ := cmd.Flags().GetString("scope")
+	if scope == "" {
+		scope = "user"
+		if _, err := paths.Home(); err != nil {
+			scope = "machine"
+		}
+	}
+	if scope != "user" && scope != "machine" {
+		return nil, fmt.Errorf("invalid scope %q: use 'user' or 'machine'", scope)
+	}
+	merged, err := config.LoadManifest()
+	if err != nil {
+		return nil, fmt.Errorf("cannot load sources manifest: %w", err)
+	}
+	l := &sourcesList{merged: merged, edit: merged, machine: scope == "machine"}
+	if l.machine {
+		shared, err := config.LoadSharedSources()
+		if err != nil {
+			return nil, fmt.Errorf("cannot load shared sources: %w", err)
+		}
+		l.edit = &config.Manifest{Sources: shared}
+	}
+	return l, nil
+}
+
+func (l *sourcesList) save() error {
+	if l.machine {
+		return config.SaveSharedSources(l.edit.Sources)
+	}
+	return config.SaveManifest(l.edit)
+}
+
+// sourcesFail prints err as a CLI error and returns it marked as already printed.
+func sourcesFail(err error) error {
+	msg := err.Error()
+	fmt.Println()
+	cmdutils.PrintErrorf("%s", strings.ToUpper(msg[:1])+msg[1:])
+	fmt.Println()
+	return shared.AlreadyPrinted(err)
+}
+
+// rejectSharedEdit fails when name is a shared source in a personal-list manifest
+// (shared sources are only changed with --scope machine).
+func rejectSharedEdit(m *config.Manifest, name, action string) error {
+	if m.Sources[name].Shared {
+		return sourcesFail(fmt.Errorf("source %q is shared by an administrator and cannot be %s here; use --scope machine (needs administrator rights)", name, action))
+	}
+	return nil
+}
+
 func runSourcesAdd(cmd *cobra.Command, _ []string) error {
 	name, _ := cmd.Flags().GetString("name")
 	url, _ := cmd.Flags().GetString("url")
@@ -121,12 +189,18 @@ func runSourcesAdd(cmd *cobra.Command, _ []string) error {
 	}
 	output.GetDebug().State("sources add: name=%q url=%q prefix=%q priority=%d", name, url, prefix, priority)
 
-	manifest, err := config.LoadManifest()
+	l, err := loadSourcesList(cmd)
 	if err != nil {
-		fmt.Println()
-		cmdutils.PrintErrorf("Cannot load sources manifest: %v", err)
-		fmt.Println()
-		return shared.AlreadyPrinted(err)
+		return sourcesFail(err)
+	}
+	manifest := l.merged
+
+	effectivePrefix := strings.ToLower(prefix)
+	if effectivePrefix == "" {
+		effectivePrefix = AutoGeneratePrefix(name)
+	}
+	if msg := config.SourceClash(manifest, name, effectivePrefix, ""); msg != "" {
+		return sourcesFail(errors.New(msg))
 	}
 
 	existing := convertManifestToSourceItems(manifest)
@@ -148,7 +222,7 @@ func runSourcesAdd(cmd *cobra.Command, _ []string) error {
 	}
 
 	filename := generateFilename(name)
-	manifest.Sources[name] = config.SourceConfig{
+	l.edit.Sources[name] = config.SourceConfig{
 		URL:      url,
 		Prefix:   prefix,
 		Enabled:  true,
@@ -156,11 +230,8 @@ func runSourcesAdd(cmd *cobra.Command, _ []string) error {
 		Priority: priority,
 	}
 
-	if err := config.SaveManifest(manifest); err != nil {
-		fmt.Println()
-		cmdutils.PrintErrorf("Failed to save manifest: %v", err)
-		fmt.Println()
-		return shared.AlreadyPrinted(err)
+	if err := l.save(); err != nil {
+		return sourcesFail(fmt.Errorf("failed to save sources: %w", err))
 	}
 
 	fmt.Println()
@@ -179,13 +250,11 @@ func runSourcesRemove(cmd *cobra.Command, _ []string) error {
 		GetLogger().Info("sources remove: name=%q force=%v", name, skipConfirm)
 	}
 
-	manifest, err := config.LoadManifest()
+	l, err := loadSourcesList(cmd)
 	if err != nil {
-		fmt.Println()
-		cmdutils.PrintErrorf("Cannot load sources manifest: %v", err)
-		fmt.Println()
-		return shared.AlreadyPrinted(err)
+		return sourcesFail(err)
 	}
+	manifest := l.edit
 
 	resolvedName, err := resolveSourceName(manifest, name)
 	if err != nil {
@@ -201,6 +270,9 @@ func runSourcesRemove(cmd *cobra.Command, _ []string) error {
 		cmdutils.PrintErrorf("Cannot remove built-in source %q. Only custom sources can be removed.", name)
 		fmt.Println()
 		return shared.AlreadyPrinted(fmt.Errorf("cannot remove built-in source"))
+	}
+	if err := rejectSharedEdit(manifest, name, "removed"); err != nil {
+		return err
 	}
 
 	if _, exists := manifest.Sources[name]; !exists {
@@ -226,11 +298,8 @@ func runSourcesRemove(cmd *cobra.Command, _ []string) error {
 	}
 
 	delete(manifest.Sources, name)
-	if err := config.SaveManifest(manifest); err != nil {
-		fmt.Println()
-		cmdutils.PrintErrorf("Failed to save manifest: %v", err)
-		fmt.Println()
-		return shared.AlreadyPrinted(err)
+	if err := l.save(); err != nil {
+		return sourcesFail(fmt.Errorf("failed to save sources: %w", err))
 	}
 
 	fmt.Println()
@@ -258,6 +327,9 @@ func runSourcesEnable(cmd *cobra.Command, _ []string) error {
 		return shared.AlreadyPrinted(err)
 	}
 	name = resolvedName
+	if err := rejectSharedEdit(manifest, name, "enabled or disabled"); err != nil {
+		return err
+	}
 
 	source := manifest.Sources[name]
 	source.Enabled = true
@@ -295,6 +367,9 @@ func runSourcesDisable(cmd *cobra.Command, _ []string) error {
 		return shared.AlreadyPrinted(err)
 	}
 	name = resolvedName
+	if err := rejectSharedEdit(manifest, name, "enabled or disabled"); err != nil {
+		return err
+	}
 
 	source := manifest.Sources[name]
 	source.Enabled = false
@@ -331,13 +406,11 @@ func runSourcesSet(cmd *cobra.Command, _ []string) error {
 		return shared.AlreadyPrinted(fmt.Errorf("no properties to update"))
 	}
 
-	manifest, err := config.LoadManifest()
+	l, err := loadSourcesList(cmd)
 	if err != nil {
-		fmt.Println()
-		cmdutils.PrintErrorf("Cannot load sources manifest: %v", err)
-		fmt.Println()
-		return shared.AlreadyPrinted(err)
+		return sourcesFail(err)
 	}
+	manifest := l.edit
 
 	resolvedName, err := resolveSourceName(manifest, name)
 	if err != nil {
@@ -354,9 +427,12 @@ func runSourcesSet(cmd *cobra.Command, _ []string) error {
 		fmt.Println()
 		return shared.AlreadyPrinted(fmt.Errorf("cannot modify built-in source"))
 	}
+	if err := rejectSharedEdit(manifest, name, "modified"); err != nil {
+		return err
+	}
 
 	source := manifest.Sources[name]
-	existing := convertManifestToSourceItems(manifest)
+	existing := convertManifestToSourceItems(l.merged)
 	editingIndex := FindSourceIndex(existing, name)
 	if hasURL {
 		if err := ValidateURL(url); err != nil {
@@ -405,11 +481,8 @@ func runSourcesSet(cmd *cobra.Command, _ []string) error {
 
 	manifest.Sources[name] = source
 
-	if err := config.SaveManifest(manifest); err != nil {
-		fmt.Println()
-		cmdutils.PrintErrorf("Failed to save manifest: %v", err)
-		fmt.Println()
-		return shared.AlreadyPrinted(err)
+	if err := l.save(); err != nil {
+		return sourcesFail(fmt.Errorf("failed to save sources: %w", err))
 	}
 
 	fmt.Println()

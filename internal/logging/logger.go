@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"fontget/internal/paths"
 )
 
 // LogLevel represents the severity level of a log message
@@ -34,10 +37,10 @@ var levelNames = map[LogLevel]string{
 
 // Logger represents a logger instance
 type Logger struct {
-	mu            sync.Mutex
-	level         LogLevel
-	output        io.Writer
-	file          *os.File
+	mu     sync.Mutex
+	level  LogLevel
+	output io.Writer
+	file   *os.File
 	// logFilePath is the absolute path to the primary log file; empty for non-file loggers.
 	logFilePath   string
 	maxSize       int64
@@ -377,7 +380,10 @@ func (l *Logger) cleanup() error {
 
 // getLogDirectory returns the appropriate log directory for the current OS
 func getLogDirectory() (string, error) {
-	homeDir, err := os.UserHomeDir()
+	homeDir, err := paths.Home()
+	if errors.Is(err, paths.ErrNoUserProfile) {
+		return paths.MachineLogDir(), nil
+	}
 	if err != nil {
 		return "", fmt.Errorf("failed to get user home directory: %w", err)
 	}
@@ -391,4 +397,3 @@ func getLogDirectory() (string, error) {
 		return filepath.Join(homeDir, ".local", "share", "fontget", "logs"), nil
 	}
 }
-

@@ -11,15 +11,22 @@ import (
 	"fontget/internal/testutil"
 )
 
-func TestRegistryPath_underHome(t *testing.T) {
+func TestScopePath_userUnderHomeMachineUnderMachineDir(t *testing.T) {
 	home := t.TempDir()
 	testutil.SetHome(t, home)
-	p := RegistryPath()
-	if filepath.Dir(p) != filepath.Join(home, ".fontget") {
-		t.Fatalf("RegistryPath dir = %q want %q", filepath.Dir(p), filepath.Join(home, ".fontget"))
-	}
-	if filepath.Base(p) != FileName {
-		t.Fatalf("basename = %q want %q", filepath.Base(p), FileName)
+	for scope, wantDir := range map[string]string{
+		"":          filepath.Join(home, ".fontget"),
+		"user":      filepath.Join(home, ".fontget"),
+		"machine":   filepath.Join(home, "machine"),
+		" Machine ": filepath.Join(home, "machine"),
+	} {
+		p, err := scopePath(scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if filepath.Dir(p) != wantDir || filepath.Base(p) != FileName {
+			t.Fatalf("scopePath(%q) = %q want %q", scope, p, filepath.Join(wantDir, FileName))
+		}
 	}
 }
 
@@ -215,7 +222,7 @@ func TestRemoveInstallation(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := RemoveInstallation("a.b"); err != nil {
+	if err := RemoveInstallation("a.b", "user"); err != nil {
 		t.Fatal(err)
 	}
 	reg, _ := Load()
