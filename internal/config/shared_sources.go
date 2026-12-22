@@ -78,13 +78,10 @@ func SourceOrigin(name string, s SourceConfig) string {
 	return "personal"
 }
 
-// findSourceClash returns the name of a source (other than except) that uses the
+// findSourceClash returns the name of a source that uses the
 // same name or prefix (case-insensitive), and which field clashed.
-func findSourceClash(srcs map[string]SourceConfig, name, prefix, except string) (field, other string) {
+func findSourceClash(srcs map[string]SourceConfig, name, prefix string) (field, other string) {
 	for n, s := range srcs {
-		if n == except {
-			continue
-		}
 		if strings.EqualFold(n, name) {
 			return "name", n
 		}
@@ -96,9 +93,9 @@ func findSourceClash(srcs map[string]SourceConfig, name, prefix, except string) 
 }
 
 // SourceClash returns a user-facing message when name or prefix is already used by
-// a source in the merged view (ignoring the source called except), or "".
-func SourceClash(m *Manifest, name, prefix, except string) string {
-	field, other := findSourceClash(m.Sources, name, prefix, except)
+// a source in the merged view, or "".
+func SourceClash(m *Manifest, name, prefix string) string {
+	field, other := findSourceClash(m.Sources, name, prefix)
 	if field == "" {
 		return ""
 	}
@@ -137,7 +134,7 @@ func mergeSharedSources(m *Manifest) {
 		s.Shared = true
 		skip := false
 		for {
-			field, other := findSourceClash(m.Sources, name, s.Prefix, "")
+			field, other := findSourceClash(m.Sources, name, s.Prefix)
 			if field == "" {
 				break
 			}

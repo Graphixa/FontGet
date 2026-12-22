@@ -199,7 +199,7 @@ func runSourcesAdd(cmd *cobra.Command, _ []string) error {
 	if effectivePrefix == "" {
 		effectivePrefix = AutoGeneratePrefix(name)
 	}
-	if msg := config.SourceClash(manifest, name, effectivePrefix, ""); msg != "" {
+	if msg := config.SourceClash(manifest, name, effectivePrefix); msg != "" {
 		return sourcesFail(errors.New(msg))
 	}
 

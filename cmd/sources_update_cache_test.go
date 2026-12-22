@@ -133,10 +133,7 @@ func TestRunSourcesUpdateVerbose_NoWipeKeepsFailedCacheAndCountsTotalFonts(t *te
 		t.Fatalf("runSourcesUpdateVerbose: %v\n%s", err, out)
 	}
 
-	alphaPath, err := repo.SourceCachePath("Alpha")
-	if err != nil {
-		t.Fatal(err)
-	}
+	alphaPath := repo.SourceCachePath("Alpha")
 	gotAlpha, err := os.ReadFile(alphaPath)
 	if err != nil {
 		t.Fatal(err)
@@ -172,9 +169,5 @@ func TestRunSourcesUpdateVerbose_NoWipeKeepsFailedCacheAndCountsTotalFonts(t *te
 
 func mustCmdCachePath(t *testing.T, name string) string {
 	t.Helper()
-	p, err := repo.SourceCachePath(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
+	return repo.SourceCachePath(name)
 }

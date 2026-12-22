@@ -336,9 +336,6 @@ func Load() (*Registry, error) {
 	for k, inst := range machine.Installations {
 		user.Installations[k] = inst
 	}
-	if machine.LastUpdated.After(user.LastUpdated) {
-		user.LastUpdated = machine.LastUpdated
-	}
 	return user, nil
 }
 
@@ -437,16 +434,6 @@ func normalizeLoadedInstallation(inst *Installation) {
 	inst.Scope = strings.TrimSpace(inst.Scope)
 	inst.FontGetVersion = strings.TrimSpace(inst.FontGetVersion)
 	inst.Families = normalizeFamilyGroups(inst.Families)
-}
-
-// Save writes reg to the user-scope registry file.
-func Save(reg *Registry) error {
-	if reg == nil {
-		return fmt.Errorf("nil registry")
-	}
-	return lockedScope("user", false, func(path string, machine bool) error {
-		return writeFile(path, reg, machine)
-	})
 }
 
 // UpsertParams describes a full or partial install/remove record to persist.

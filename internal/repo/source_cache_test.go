@@ -118,10 +118,7 @@ func TestPersistSourceCatalog_DoesNotWipeOtherSources(t *testing.T) {
 	if !bytes.Equal(got, targetNew) {
 		t.Fatalf("target cache not updated to new data")
 	}
-	otherPath, err := SourceCachePath("Other")
-	if err != nil {
-		t.Fatal(err)
-	}
+	otherPath := SourceCachePath("Other")
 	gotOther, err := os.ReadFile(otherPath)
 	if err != nil {
 		t.Fatal(err)
@@ -243,11 +240,7 @@ func TestCachedSourceFontCount(t *testing.T) {
 
 func mustCachePath(t *testing.T, name string) string {
 	t.Helper()
-	p, err := SourceCachePath(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
+	return SourceCachePath(name)
 }
 
 func TestWriteSourceCacheAtomic_CleansTempOnSuccess(t *testing.T) {

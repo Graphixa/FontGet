@@ -101,15 +101,15 @@ func TestSourceClashMessage(t *testing.T) {
 		"Corp":         {Prefix: "corp", Shared: true},
 		"Mine":         {Prefix: "mine"},
 	}}
-	tests := []struct{ name, prefix, except, want string }{
-		{"New", "corp", "", `prefix "corp" is already used by a shared source`},
-		{"New", "MINE", "", `prefix "MINE" is already used by a personal source`},
-		{"google fonts", "x", "", `name "google fonts" is already used by a built-in source`},
-		{"Mine", "mine", "Mine", ""},
-		{"New", "new", "", ""},
+	tests := []struct{ name, prefix, want string }{
+		{"New", "corp", `prefix "corp" is already used by a shared source`},
+		{"New", "MINE", `prefix "MINE" is already used by a personal source`},
+		{"google fonts", "x", `name "google fonts" is already used by a built-in source`},
+		{"Mine", "other", `name "Mine" is already used by a personal source`},
+		{"New", "new", ""},
 	}
 	for _, tt := range tests {
-		if got := SourceClash(m, tt.name, tt.prefix, tt.except); got != tt.want {
+		if got := SourceClash(m, tt.name, tt.prefix); got != tt.want {
 			t.Errorf("SourceClash(%q,%q) = %q, want %q", tt.name, tt.prefix, got, tt.want)
 		}
 	}

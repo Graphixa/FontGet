@@ -97,10 +97,7 @@ func TestGetCachedManifest_MemoizedSecondCallDoesNotRereadJSON(t *testing.T) {
 		t.Fatalf("first load missing google.roboto: %+v", m1.Sources)
 	}
 
-	cachePath, err := SourceCachePath("Google Fonts")
-	if err != nil {
-		t.Fatal(err)
-	}
+	cachePath := SourceCachePath("Google Fonts")
 	if err := os.Remove(cachePath); err != nil {
 		t.Fatal(err)
 	}
@@ -123,10 +120,7 @@ func TestMatchRepositoryFontByID_SecondCallUsesMemo(t *testing.T) {
 		t.Fatalf("first match: match=%+v err=%v", first, err)
 	}
 
-	cachePath, err := SourceCachePath("Google Fonts")
-	if err != nil {
-		t.Fatal(err)
-	}
+	cachePath := SourceCachePath("Google Fonts")
 	if err := os.Remove(cachePath); err != nil {
 		t.Fatal(err)
 	}

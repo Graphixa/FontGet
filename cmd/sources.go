@@ -74,15 +74,15 @@ var sourcesInfoCmd = &cobra.Command{
 		var r *repo.Repository
 		var manifest *repo.FontManifest
 
-		if entries, err := os.ReadDir(sourcesDir); err != nil || len(entries) == 0 {
+		if entries, readErr := os.ReadDir(sourcesDir); readErr != nil || len(entries) == 0 {
 			// No source files exist, force refresh with spinner
 			if logger != nil {
 				logger.Info("No source files found, forcing refresh with spinner")
 			}
-			r, _ = repo.GetRepositoryWithRefresh()
+			r, err = repo.GetRepositoryWithRefresh()
 		} else {
 			// Source files exist, use normal repository loading
-			r, _ = repo.GetRepository()
+			r, err = repo.GetRepository()
 		}
 
 		if err != nil {
@@ -124,21 +124,15 @@ var sourcesInfoCmd = &cobra.Command{
 		sb.WriteString(ui.CardLabel.Render("Manifest File: "))
 		sb.WriteString(ui.Text.Render(manifestPath))
 		sb.WriteString("\n")
-		if sourcesDir != "" {
-			sb.WriteString(ui.CardLabel.Render("Cache Path: "))
-			sb.WriteString(ui.Text.Render(sourcesDir))
-			sb.WriteString("\n\n")
-		}
+		sb.WriteString(ui.CardLabel.Render("Cache Path: "))
+		sb.WriteString(ui.Text.Render(sourcesDir))
+		sb.WriteString("\n\n")
 		sb.WriteString(ui.CardLabel.Render("Last Updated: "))
 		sb.WriteString(ui.Text.Render(lastUpdated + relative))
 		sb.WriteString("\n")
-		if sourcesDir != "" {
-			sb.WriteString(ui.CardLabel.Render("Total Cache Size: "))
-			sb.WriteString(ui.Text.Render(shared.FormatFileSize(totalCacheSize)))
-			sb.WriteString("\n\n")
-		} else {
-			sb.WriteString("\n")
-		}
+		sb.WriteString(ui.CardLabel.Render("Total Cache Size: "))
+		sb.WriteString(ui.Text.Render(shared.FormatFileSize(totalCacheSize)))
+		sb.WriteString("\n\n")
 		totalSources := len(configManifest.Sources)
 		label := "Total Sources: "
 		sb.WriteString(ui.CardLabel.Render(label))

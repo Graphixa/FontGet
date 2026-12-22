@@ -20,8 +20,8 @@ type catalogFontCountHeader struct {
 }
 
 // SourceCachePath returns the cache file for a source (~/.fontget/sources/{name}.json).
-func SourceCachePath(sourceName string) (string, error) {
-	return filepath.Join(paths.SourcesDir(), sanitizeSourceNameForFilename(sourceName)+".json"), nil
+func SourceCachePath(sourceName string) string {
+	return filepath.Join(paths.SourcesDir(), sanitizeSourceNameForFilename(sourceName)+".json")
 }
 
 // FontCountFromCatalogJSON returns source_info.total_fonts from a FontGet-Sources catalog.
@@ -47,10 +47,7 @@ func FontCountFromCatalogJSON(body []byte) (int, error) {
 
 // CachedSourceFontCount returns total_fonts from an existing cache file, or 0 if missing or invalid.
 func CachedSourceFontCount(sourceName string) int {
-	path, err := SourceCachePath(sourceName)
-	if err != nil {
-		return 0
-	}
+	path := SourceCachePath(sourceName)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0
@@ -79,10 +76,7 @@ func PersistSourceCatalog(sourceName string, body []byte) (fontCount int, cacheP
 // WriteSourceCacheAtomic writes body to the source cache using a same-directory temp file
 // and rename so a crash cannot leave a truncated JSON catalog.
 func WriteSourceCacheAtomic(sourceName string, body []byte) (string, error) {
-	path, err := SourceCachePath(sourceName)
-	if err != nil {
-		return "", err
-	}
+	path := SourceCachePath(sourceName)
 	if err := writeFileAtomic(path, body, sourceCacheFilePerm); err != nil {
 		return path, err
 	}

@@ -125,10 +125,7 @@ func loadSourceDataWithCache(url string, sourceName string, progress ProgressCal
 		progress(0, 1, fmt.Sprintf("Loading %s source...", sourceName))
 	}
 
-	cacheFile, err := SourceCachePath(sourceName)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get cache path: %w", err)
-	}
+	cacheFile := SourceCachePath(sourceName)
 	if err := os.MkdirAll(filepath.Dir(cacheFile), 0755); err != nil {
 		return nil, fmt.Errorf("failed to create sources cache directory: %w", err)
 	}
@@ -230,10 +227,7 @@ func loadSourceDataWithCache(url string, sourceName string, progress ProgressCal
 
 // loadSourceDataFromCacheOnly loads source data from cache only (no refresh)
 func loadSourceDataFromCacheOnly(_ string, sourceName string) (*SourceData, error) {
-	cacheFile, err := SourceCachePath(sourceName)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get cache path: %w", err)
-	}
+	cacheFile := SourceCachePath(sourceName)
 
 	// Check if cache file exists
 	if _, err := os.Stat(cacheFile); err != nil {
@@ -269,10 +263,7 @@ type matchingCatalogFile struct {
 }
 
 func loadMatchingCatalogFromCache(sourceName string) (*matchingCatalogFile, error) {
-	cacheFile, err := SourceCachePath(sourceName)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get cache path: %w", err)
-	}
+	cacheFile := SourceCachePath(sourceName)
 	if _, err := os.Stat(cacheFile); err != nil {
 		return nil, fmt.Errorf("cache file not found: %w", err)
 	}
