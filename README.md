@@ -75,11 +75,15 @@ More installation options can be found in the [Installation Guide](docs/installa
 winget install --id "Graphixa.FontGet"
 ```
 
+User scope is the default. Add `--scope machine` to install for the whole computer.
+
 **[Chocolatey](https://chocolatey.org/)**
 
 ```powershell
 choco install fontget
 ```
+
+Chocolatey installs FontGet for the whole computer. There is no user-scope Chocolatey option.
 
 **[Scoop](https://scoop.sh/)**
 

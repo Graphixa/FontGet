@@ -73,6 +73,8 @@ $env:FONTGET_VERSION="2.2.0"; irm https://raw.githubusercontent.com/Graphixa/Fon
 winget install --id "Graphixa.FontGet"
 ```
 
+User scope is the default. Add `--scope machine` to install for the whole computer.
+
 **[Scoop](https://scoop.sh/)**
 
 ```powershell
@@ -88,6 +90,8 @@ scoop install fontget
 ```powershell
 choco install fontget
 ```
+
+Chocolatey installs FontGet for the whole computer. There is no user-scope Chocolatey option.
 
 ### macOS
 
@@ -210,10 +214,7 @@ fontget update --version 2.2.0
 ```
 
 > [!NOTE]
-> The self-update system works regardless of how you originally installed FontGet (shell script, package manager, etc.).
-
-> [!NOTE]
-> If FontGet is installed machine-wide and your account cannot replace the executable, `fontget update` stops before downloading anything and tells you to update with the package manager (or deployment tool) that installed it. `fontget update --check` still works.
+> If your account cannot replace the program, update it with the package manager that installed it. `fontget update --check` still works.
 
 ## Uninstalling FontGet
 
